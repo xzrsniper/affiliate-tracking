@@ -6,8 +6,8 @@ import { setAuthToken, setUser } from '../utils/auth.js';
 
 
 export default function Register() {
-  const { t } = useTranslation();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -33,17 +33,17 @@ export default function Register() {
 
 
     if (formData.password !== formData.confirmPassword) {
-      setError(t('login.passwordsDoNotMatch', 'Passwords do not match'));
+      setError(t('register.passwordsMismatch'));
       return;
     }
 
-    if (formData.password.length < 8) {
-      setError(t('login.passwordTooShort', 'Password must be at least 8 characters'));
+    if (formData.password.length < 6) {
+      setError(t('register.passwordMinLength'));
       return;
     }
 
     if (!formData.agree) {
-      setError(t('login.mustAgree'));
+      setError(t('register.agreeRequired'));
       return;
     }
 
@@ -60,7 +60,7 @@ export default function Register() {
       setUser(user);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.response?.data?.error || t('login.registerFailed'));
+      setError(err.response?.data?.error || t('register.registerFailed'));
     } finally {
       setLoading(false);
     }
@@ -71,12 +71,12 @@ export default function Register() {
       <div className="max-w-md w-full space-y-8 bg-white p-8 rounded-lg shadow-xl">
         <div>
           <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            {t('login.createYourAccount')}
+            {t('register.title')}
           </h2>
           <p className="mt-2 text-center text-sm text-gray-600">
-            {t('login.hasAccount')}{' '}
+            {t('register.orSignIn')}{' '}
             <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-500">
-              {t('login.signIn')}
+              {t('register.signInLink')}
             </Link>
           </p>
         </div>
@@ -89,7 +89,7 @@ export default function Register() {
           <div className="rounded-md shadow-sm space-y-4">
             <div>
               <label htmlFor="email" className="sr-only">
-                {t('login.emailAddress')}
+                {t('register.email')}
               </label>
               <input
                 id="email"
@@ -98,14 +98,14 @@ export default function Register() {
                 autoComplete="email"
                 required
                 className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder={t('login.emailAddress')}
+                placeholder={t('register.email')}
                 value={formData.email}
                 onChange={handleChange}
               />
             </div>
             <div>
               <label htmlFor="password" className="sr-only">
-                {t('login.password')}
+                {t('register.password')}
               </label>
               <input
                 id="password"
@@ -114,14 +114,14 @@ export default function Register() {
                 autoComplete="new-password"
                 required
                 className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder={t('login.password')}
+                placeholder={t('register.password')}
                 value={formData.password}
                 onChange={handleChange}
               />
             </div>
             <div>
               <label htmlFor="confirmPassword" className="sr-only">
-                {t('login.confirmPasswordLabel')}
+                {t('register.confirmPassword')}
               </label>
               <input
                 id="confirmPassword"
@@ -130,7 +130,7 @@ export default function Register() {
                 autoComplete="new-password"
                 required
                 className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder={t('login.confirmPasswordLabel')}
+                placeholder={t('register.confirmPassword')}
                 value={formData.confirmPassword}
                 onChange={handleChange}
               />
@@ -148,11 +148,7 @@ export default function Register() {
                 required
               />
               <span className="ml-2 text-sm text-gray-700">
-                {t('login.agreePrefix')}{' '}
-                <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{t('login.agreeTerms')}</a>,{' '}
-                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t('login.agreePrivacy')}</a>{' '}
-                {t('login.agreeAnd')}{' '}
-                <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline">{t('login.agreeRefund')}</a>
+                {t('register.agreeText')} <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{t('register.termsLink')}</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t('register.privacyLink')}</a> та <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline">{t('register.refundLink')}</a>
               </span>
             </label>
             <button
@@ -160,7 +156,7 @@ export default function Register() {
               disabled={loading}
               className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? t('login.pleaseWait') : t('login.createAccount')}
+              {loading ? t('register.creating') : t('register.createAccount')}
             </button>
           </div>
         </form>

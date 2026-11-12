@@ -991,7 +991,7 @@
     "setPasswordBtn": "Встановити пароль",
     "setPasswordSuccess": "Пароль встановлено! Тепер ви можете входити за email і паролєм.",
     "setPasswordError": "Не вдалося встановити пароль. Спробуйте пізніше.",
-    "comingSoonBadge": "Coming soon",
+    "comingSoonBadge": "Незабаром",
     "comingSoonText": "Цей розділ ще недоступний. Інтерфейс уже підготовлено, а функціональність з'явиться в одному з наступних оновлень.",
     "googleDriveTitle": "Підключення Google Drive",
     "googleDriveDesc": "Експорт звітів створюватиме таблиці у вашому акаунті Google.",

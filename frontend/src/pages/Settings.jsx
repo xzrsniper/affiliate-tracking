@@ -44,7 +44,7 @@ export default function Settings() {
       // Hide any previous connection error
       setGoogleConnected(true);
     } else if (googleConnectedParam === '0') {
-      setGoogleError(t('settings.googleConnectFailed'));
+      setGoogleError(t('googleDrive.connectionFailed'));
     }
 
     api.get('/api/google-sheets/status')
@@ -74,7 +74,7 @@ export default function Settings() {
       setPasswordError(t('settings.passwordsMismatch'));
       return;
     }
-    if (passwordForm.new_password.length < 8) {
+    if (passwordForm.new_password.length < 6) {
       setPasswordError(t('settings.passwordMinLength'));
       return;
     }
@@ -106,7 +106,7 @@ export default function Settings() {
       return;
     }
 
-    if (passwordForm.new_password.length < 8) {
+    if (passwordForm.new_password.length < 6) {
       setPasswordError(t('settings.passwordMinLength'));
       return;
     }
@@ -175,8 +175,8 @@ export default function Settings() {
       window.location.href = authUrl;
     } catch (err) {
       const msg = err.response?.data?.error === 'GOOGLE_SHEETS_OAUTH_NOT_CONFIGURED'
-        ? t('settings.googleOAuthNotConfigured')
-        : t('settings.googleConnectStartFailed');
+        ? t('googleDrive.oauthNotConfigured')
+        : t('googleDrive.connectError');
       setGoogleError(msg);
     } finally {
       setGoogleLoading(false);
@@ -191,7 +191,8 @@ export default function Settings() {
       setGoogleConnected(false);
       setGoogleEmail('');
     } catch (err) {
-      setGoogleError(t('settings.googleDisconnectFailed'));
+      const msg = t('googleDrive.disconnectError');
+      setGoogleError(msg);
     } finally {
       setGoogleLoading(false);
     }
@@ -353,7 +354,7 @@ export default function Settings() {
                         value={passwordForm.new_password}
                         onChange={handlePasswordChange}
                         required
-                        minLength={8}
+                        minLength={6}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 placeholder-slate-400 transition-all focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200"
                         placeholder={t('settings.newPasswordPlaceholder')}
                       />
@@ -368,7 +369,7 @@ export default function Settings() {
                         value={passwordForm.confirm_password}
                         onChange={handlePasswordChange}
                         required
-                        minLength={8}
+                        minLength={6}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 placeholder-slate-400 transition-all focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200"
                         placeholder={t('settings.confirmPasswordPlaceholder')}
                       />
@@ -412,7 +413,7 @@ export default function Settings() {
                         value={passwordForm.new_password}
                         onChange={handlePasswordChange}
                         required
-                        minLength={8}
+                        minLength={6}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 placeholder-slate-400 transition-all focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200"
                         placeholder={t('settings.newPasswordPlaceholder')}
                       />
@@ -428,7 +429,7 @@ export default function Settings() {
                         value={passwordForm.confirm_password}
                         onChange={handlePasswordChange}
                         required
-                        minLength={8}
+                        minLength={6}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 placeholder-slate-400 transition-all focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200"
                         placeholder={t('settings.confirmPasswordPlaceholder')}
                       />
@@ -459,10 +460,10 @@ export default function Settings() {
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-                    {t('settings.googleDriveTitle')}
+                    {t('googleDrive.title')}
                   </h2>
                   <p className="text-slate-500 dark:text-slate-400">
-                    {t('settings.googleDriveDesc')}
+                    {t('googleDrive.desc')}
                   </p>
                 </div>
               </div>
@@ -479,8 +480,8 @@ export default function Settings() {
                   <div>
                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                       {googleConnected
-                        ? t('settings.googleConnected')
-                        : t('settings.googleNotConnected')}
+                        ? t('googleDrive.connected')
+                        : t('googleDrive.notConnected')}
                     </p>
                     {googleConnected && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -498,7 +499,7 @@ export default function Settings() {
                         className="flex items-center space-x-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white transition-all hover:bg-violet-700 disabled:opacity-50"
                       >
                         <FileSpreadsheet className="h-5 w-5" />
-                        <span>{googleLoading ? t('settings.googleConnecting') : t('settings.googleConnect')}</span>
+                        <span>{googleLoading ? t('googleDrive.connecting') : t('googleDrive.connectGoogle')}</span>
                       </button>
                     ) : (
                       <button
@@ -508,7 +509,7 @@ export default function Settings() {
                         className="flex items-center space-x-2 rounded-xl border border-violet-300 bg-violet-50 px-5 py-3 font-semibold text-violet-700 transition-all hover:bg-violet-100 disabled:opacity-50"
                       >
                         <RotateCcw className="h-5 w-5" />
-                        <span>{googleLoading ? t('settings.googleDisconnecting') : t('settings.googleDisconnect')}</span>
+                        <span>{googleLoading ? t('googleDrive.disconnecting') : t('googleDrive.disconnect')}</span>
                       </button>
                     )}
                   </div>
