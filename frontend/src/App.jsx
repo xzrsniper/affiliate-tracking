@@ -6,6 +6,7 @@ import { SiteTextEditProvider } from './context/SiteTextEditContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import SiteTextEditOverlay from './components/SiteTextEditOverlay.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
+import NoIndex from './components/NoIndex.jsx';
 const Home = lazy(() => import('./pages/Home.jsx'));
 const Login = lazy(() => import('./pages/Login.jsx'));
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'));
@@ -21,6 +22,14 @@ const VerifyEmail = lazy(() => import('./pages/VerifyEmail.jsx'));
 const ConfirmPasswordChange = lazy(() => import('./pages/ConfirmPasswordChange.jsx'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
 const HomeNew = lazy(() => import('./pages/HomeNew.jsx'));
+const HomePreview = lazy(() => import('./pages/HomePreview.jsx'));
+const HomePreview4 = lazy(() => import('./pages/HomePreview4.jsx'));
+const HomePreview5 = lazy(() => import('./pages/HomePreview5.jsx'));
+const HomePreview5A = lazy(() => import('./pages/HomePreview5A.jsx'));
+const HomePreview5B = lazy(() => import('./pages/HomePreview5B.jsx'));
+const HomePreview5C = lazy(() => import('./pages/HomePreview5C.jsx'));
+const HomePreview6 = lazy(() => import('./pages/HomePreview6.jsx'));
+const ArtDirection = lazy(() => import('./pages/ArtDirection.jsx'));
 const ConsoleCode = lazy(() => import('./pages/ConsoleCode.jsx'));
 const Blog = lazy(() => import('./pages/Blog.jsx'));
 const BlogPost = lazy(() => import('./pages/BlogPost.jsx'));
@@ -29,6 +38,8 @@ const Privacy = lazy(() => import('./pages/Privacy.jsx'));
 const Refund = lazy(() => import('./pages/Refund.jsx'));
 const TrackingOutboundRedirect = lazy(() => import('./pages/TrackingOutboundRedirect.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
+const DashboardPreview = lazy(() => import('./pages/DashboardPreview.jsx'));
+const AdminPreview = lazy(() => import('./pages/AdminPreview.jsx'));
 
 // Component to redirect pixel.js to API endpoint
 function PixelJsRedirect() {
@@ -114,89 +125,144 @@ function AppRoutes() {
           />
           <Route
             path="/report/:token"
-            element={<PublicReport />}
+            element={<NoIndex><PublicReport /></NoIndex>}
           />
           <Route
             path="/home-new"
-            element={<HomeNew />}
+            element={<NoIndex><HomeNew /></NoIndex>}
+          />
+          <Route
+            path="/home-preview/art-direction"
+            element={<NoIndex><ArtDirection /></NoIndex>}
+          />
+          <Route
+            path="/home-preview/4"
+            element={<NoIndex><HomePreview4 /></NoIndex>}
+          />
+          <Route
+            path="/home-preview/5/a"
+            element={<NoIndex><HomePreview5A /></NoIndex>}
+          />
+          <Route
+            path="/home-preview/5/b"
+            element={<NoIndex><HomePreview5B /></NoIndex>}
+          />
+          <Route
+            path="/home-preview/5/c"
+            element={<NoIndex><HomePreview5C /></NoIndex>}
+          />
+          <Route
+            path="/home-preview/6"
+            element={<NoIndex><HomePreview6 /></NoIndex>}
+          />
+          <Route
+            path="/home-preview/5"
+            element={<NoIndex><HomePreview5 /></NoIndex>}
+          />
+          <Route
+            path="/home-preview/:variant"
+            element={<NoIndex><HomePreview /></NoIndex>}
+          />
+          {/* Phase 8.0 — internal app redesign previews (not applied) */}
+          <Route
+            path="/app-preview/dashboard"
+            element={<NoIndex><DashboardPreview /></NoIndex>}
+          />
+          <Route
+            path="/app-preview/admin"
+            element={<NoIndex><AdminPreview /></NoIndex>}
           />
           <Route
             path="/login"
-            element={authenticated ? <Navigate to="/dashboard" replace /> : <Login />}
+            element={authenticated ? <Navigate to="/dashboard" replace /> : <NoIndex><Login /></NoIndex>}
           />
           <Route
             path="/verify-email"
-            element={authenticated ? <Navigate to="/dashboard" replace /> : <VerifyEmail />}
+            element={authenticated ? <Navigate to="/dashboard" replace /> : <NoIndex><VerifyEmail /></NoIndex>}
           />
           <Route
             path="/confirm-password-change"
-            element={<ConfirmPasswordChange />}
+            element={<NoIndex><ConfirmPasswordChange /></NoIndex>}
           />
           <Route
             path="/reset-password"
-            element={<ResetPassword />}
+            element={<NoIndex><ResetPassword /></NoIndex>}
           />
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute>
-                <Dashboard />
-              </ProtectedRoute>
+              <NoIndex>
+                <ProtectedRoute>
+                  <Dashboard />
+                </ProtectedRoute>
+              </NoIndex>
             }
           />
           <Route
             path="/admin"
             element={
-              <ProtectedRoute requireAdmin={true}>
-                <Admin />
-              </ProtectedRoute>
+              <NoIndex>
+                <ProtectedRoute requireAdmin={true}>
+                  <Admin />
+                </ProtectedRoute>
+              </NoIndex>
             }
           />
           <Route
             path="/settings"
             element={
-              <ProtectedRoute>
-                <Settings />
-              </ProtectedRoute>
+              <NoIndex>
+                <ProtectedRoute>
+                  <Settings />
+                </ProtectedRoute>
+              </NoIndex>
             }
           />
           <Route
             path="/setup"
             element={
-              <ProtectedRoute>
-                <Setup />
-              </ProtectedRoute>
+              <NoIndex>
+                <ProtectedRoute>
+                  <Setup />
+                </ProtectedRoute>
+              </NoIndex>
             }
           />
           <Route
             path="/utm-builder"
             element={
-              <ProtectedRoute>
-                <UtmBuilder />
-              </ProtectedRoute>
+              <NoIndex>
+                <ProtectedRoute>
+                  <UtmBuilder />
+                </ProtectedRoute>
+              </NoIndex>
             }
           />
           <Route
             path="/link-shortener"
             element={
-              <ProtectedRoute>
-                <LinkShortener />
-              </ProtectedRoute>
+              <NoIndex>
+                <ProtectedRoute>
+                  <LinkShortener />
+                </ProtectedRoute>
+              </NoIndex>
             }
           />
           <Route
             path="/console-code"
             element={
-              <ProtectedRoute>
-                <ConsoleCode />
-              </ProtectedRoute>
+              <NoIndex>
+                <ProtectedRoute>
+                  <ConsoleCode />
+                </ProtectedRoute>
+              </NoIndex>
             }
           />
           <Route
             path="/success"
-            element={<Success />}
+            element={<NoIndex><Success /></NoIndex>}
           />
-          <Route path="*" element={<NotFound />} />
+          <Route path="*" element={<NoIndex><NotFound /></NoIndex>} />
         </Routes>
       </main>
     </Suspense>

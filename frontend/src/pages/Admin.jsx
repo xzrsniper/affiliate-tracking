@@ -17,6 +17,8 @@ import {
   AlertCircle,
   FileText,
   Users,
+  UserCheck,
+  Link as LinkIcon,
   Plus,
   Trash2,
   Upload,
@@ -1085,28 +1087,28 @@ export default function Admin() {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
           <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-violet-100 flex items-center justify-center text-lg">👥</div>
+            <div className="h-10 w-10 rounded-lg bg-violet-100 flex items-center justify-center"><Users className="w-5 h-5 text-violet-600" /></div>
             <div>
               <p className="text-2xl font-bold text-slate-900 leading-none">{usersSummary.total}</p>
               <p className="text-xs text-slate-500 mt-1">{t('admin.totalUsers')}</p>
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center text-lg">✅</div>
+            <div className="h-10 w-10 rounded-lg bg-green-100 flex items-center justify-center"><UserCheck className="w-5 h-5 text-green-600" /></div>
             <div>
               <p className="text-2xl font-bold text-slate-900 leading-none">{usersSummary.active}</p>
               <p className="text-xs text-slate-500 mt-1">{t('admin.active')}</p>
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center text-lg">🔗</div>
+            <div className="h-10 w-10 rounded-lg bg-blue-100 flex items-center justify-center"><LinkIcon className="w-5 h-5 text-blue-600" /></div>
             <div>
               <p className="text-2xl font-bold text-slate-900 leading-none">{usersSummary.total_links}</p>
               <p className="text-xs text-slate-500 mt-1">{t('admin.totalLinks')}</p>
             </div>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-lg bg-red-100 flex items-center justify-center text-lg">🚫</div>
+            <div className="h-10 w-10 rounded-lg bg-red-100 flex items-center justify-center"><Ban className="w-5 h-5 text-red-600" /></div>
             <div>
               <p className="text-2xl font-bold text-slate-900 leading-none">{usersSummary.banned}</p>
               <p className="text-xs text-slate-500 mt-1">{t('admin.banned')}</p>

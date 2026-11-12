@@ -25,6 +25,17 @@ import reportRoutes from './routes/reports.js';
 import { BlogPost, PageContent, User } from './models/index.js';
 import { Op, fn, col } from 'sequelize';
 import { applySeoToHtml, loadSpaIndexHtml } from './utils/seoShell.js';
+import {
+  organizationSchema,
+  websiteSchema,
+  softwareApplicationSchema,
+  webPageSchema,
+  articleSchema,
+  faqPageSchema,
+  breadcrumbSchema,
+  offerSchema
+} from './utils/structuredData.js';
+import { FAQ_ITEMS, PAGE_SEO, PRICING_OFFERS } from './utils/seoContent.js';
 import { assertProductionSecrets } from './utils/secrets.js';
 import { encryptExistingGoogleTokens } from './utils/crypto.js';
 import { securityHeaders } from './middleware/securityHeaders.js';
@@ -141,12 +152,15 @@ app.get('/sitemap.xml', async (req, res, next) => {
   try {
     const urls = [];
     const pushUrl = (pathName, lastmod, priority, changefreq = 'weekly') => {
-      urls.push({
+      const entry = {
         loc: `${SITE_URL}${pathName === '/' ? '' : pathName}`,
-        lastmod: toIsoDate(lastmod),
         changefreq,
         priority: priority.toFixed(1)
-      });
+      };
+      // Only emit <lastmod> when a real content date exists. Never fake it with the
+      // build/deploy date — Google treats that as a false freshness signal.
+      if (lastmod) entry.lastmod = toIsoDate(lastmod);
+      urls.push(entry);
     };
 
     const staticPublicPages = [
@@ -158,7 +172,8 @@ app.get('/sitemap.xml', async (req, res, next) => {
       { path: '/refund', priority: 0.4, changefreq: 'yearly' }
     ];
 
-    staticPublicPages.forEach((page) => pushUrl(page.path, new Date(), page.priority, page.changefreq));
+    // Static pages have no reliable per-page content date → omit <lastmod>.
+    staticPublicPages.forEach((page) => pushUrl(page.path, null, page.priority, page.changefreq));
 
     const pageRows = await PageContent.findAll({
       attributes: ['page', [fn('MAX', col('updated_at')), 'lastmod']],
@@ -174,11 +189,16 @@ app.get('/sitemap.xml', async (req, res, next) => {
       'dashboard', 'admin', 'settings', 'setup', 'login', 'register',
       'console-code', 'success', 'report', 'utm-builder', 'link-shortener'
     ]);
+    // The SPA only serves the known static routes above; any other CMS page name
+    // would render NotFound (404). Whitelist served pages so the sitemap never
+    // advertises a 404 URL.
+    const servedCmsPages = new Set(['home', 'guide', 'blog', 'terms', 'privacy', 'refund']);
     const existingPaths = new Set(staticPublicPages.map((p) => p.path));
 
     for (const row of pageRows) {
       const pageName = String(row.page || '').trim().toLowerCase();
       if (!pageName || reservedPages.has(pageName)) continue;
+      if (!servedCmsPages.has(pageName)) continue;
       const pathName = pageName === 'home' ? '/' : `/${pageName}`;
       if (existingPaths.has(pathName)) continue;
       existingPaths.add(pathName);
@@ -204,8 +224,7 @@ app.get('/sitemap.xml', async (req, res, next) => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((url) => `  <url>
-    <loc>${escapeXml(url.loc)}</loc>
-    <lastmod>${url.lastmod}</lastmod>
+    <loc>${escapeXml(url.loc)}</loc>${url.lastmod ? `\n    <lastmod>${url.lastmod}</lastmod>` : ''}
     <changefreq>${url.changefreq}</changefreq>
     <priority>${url.priority}</priority>
   </url>`).join('\n')}
@@ -251,6 +270,7 @@ app.use('/api/reports', reportRoutes);
 app.get('/console-code', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const base = (req.protocol + '://' + req.get('host')).replace(/\/$/, '');
   res.send(`<!DOCTYPE html>
 <html lang="uk">
@@ -372,7 +392,6 @@ if (process.env.NODE_ENV === 'production') {
     '/refund',
     '/home-new',
     '/login',
-    '/register',
     '/verify-email',
     '/confirm-password-change',
     '/reset-password',
@@ -396,7 +415,8 @@ if (process.env.NODE_ENV === 'production') {
   function isKnownSpaRoute(pathname) {
     const pathName = (pathname || '/').split('?')[0] || '/';
     if (SPA_EXACT_ROUTES.has(pathName)) return true;
-    if (pathName.startsWith('/blog/')) return true; // existence checked in /blog/:slug handler
+    // NOTE: /blog/:slug is handled by its own route above; deeper /blog/... paths
+    // must fall through to a real 404 instead of a soft-200.
     return SPA_PREFIX_ROUTES.some((prefix) => pathName.startsWith(prefix));
   }
 
@@ -416,18 +436,78 @@ if (process.env.NODE_ENV === 'production') {
     res.status(statusCode).sendFile(path.join(frontendPath, 'index.html'));
   }
 
-  // Blog index + posts: inject correct title/description/canonical for crawlers.
+  // ── Homepage SEO shell ────────────────────────────────────────────────────
+  app.get('/', (req, res) => {
+    const seo = PAGE_SEO['/'];
+    const offers = PRICING_OFFERS.map((o) => offerSchema({
+      price: o.price,
+      priceCurrency: o.priceCurrency,
+      name: o.name,
+      url: `${SITE_URL}/#pricing`
+    })).filter(Boolean);
+
+    sendSeoShell(res, {
+      title: seo.title,
+      description: seo.description,
+      canonicalPath: '/',
+      type: 'website',
+      jsonLd: [
+        organizationSchema(SITE_URL, { logo: '/logo.png' }),
+        websiteSchema(SITE_URL, { description: seo.description }),
+        softwareApplicationSchema(SITE_URL, {
+          description: seo.description,
+          offers: offers.length ? offers : undefined
+        }),
+        faqPageSchema(FAQ_ITEMS)
+      ].filter(Boolean)
+    });
+  });
+
+  app.get('/index.html', (req, res) => {
+    res.redirect(301, '/');
+  });
+
+  // ── Static public pages SEO shell ─────────────────────────────────────────
+  const STATIC_PUBLIC_PAGES = {
+    '/guide': { breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Гайд', path: '/guide' }] },
+    '/terms': { breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Умови використання', path: '/terms' }] },
+    '/privacy': { breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Політика конфіденційності', path: '/privacy' }] },
+    '/refund': { breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Повернення коштів', path: '/refund' }] }
+  };
+
+  Object.entries(STATIC_PUBLIC_PAGES).forEach(([pathName, extra]) => {
+    app.get(pathName, (req, res) => {
+      const seo = PAGE_SEO[pathName];
+      sendSeoShell(res, {
+        title: seo.title,
+        description: seo.description,
+        canonicalPath: pathName,
+        type: 'website',
+        breadcrumbs: extra.breadcrumbs,
+        jsonLd: webPageSchema(SITE_URL, {
+          name: seo.title,
+          description: seo.description,
+          path: pathName
+        })
+      });
+    });
+  });
+
+  // ── Blog index + posts ────────────────────────────────────────────────────
   // Nginx must proxy /blog to Node for this to take effect.
   app.get('/blog', async (req, res, next) => {
     try {
+      const seo = PAGE_SEO['/blog'];
       sendSeoShell(res, {
-        title: 'Блог | lehko.space',
-        description: 'Статті про трекінг реклами, ROI, Telegram/Instagram аналітику та атрибуцію продажів.',
+        title: seo.title,
+        description: seo.description,
         canonicalPath: '/blog',
+        type: 'website',
+        breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Блог', path: '/blog' }],
         jsonLd: {
           '@context': 'https://schema.org',
           '@type': 'Blog',
-          name: 'Блог lehko.space',
+          name: 'Блог Lehko',
           url: `${SITE_URL}/blog`
         }
       });
@@ -453,7 +533,7 @@ if (process.env.NODE_ENV === 'production') {
       if (!post) {
         // Real HTTP 404 — avoids Soft 404 in Search Console while SPA still renders NotFound.
         return sendSeoShell(res, {
-          title: 'Статтю не знайдено | lehko.space',
+          title: 'Статтю не знайдено | Lehko',
           description: 'Запитувану статтю блогу не знайдено.',
           omitCanonical: true,
           noindex: true
@@ -462,36 +542,32 @@ if (process.env.NODE_ENV === 'production') {
 
       const description = (post.excerpt || post.title || '').replace(/\s+/g, ' ').trim();
       sendSeoShell(res, {
-        title: `${post.title} | lehko.space`,
+        title: `${post.title} | Lehko`,
         description,
         canonicalPath: `/blog/${post.slug}`,
         image: post.featured_image,
-        jsonLd: {
-          '@context': 'https://schema.org',
-          '@type': 'Article',
+        type: 'article',
+        publishedTime: post.published_at,
+        modifiedTime: post.updated_at || post.published_at,
+        author: post.author_name || 'Lehko',
+        breadcrumbs: [
+          { name: 'Головна', path: '/' },
+          { name: 'Блог', path: '/blog' },
+          { name: post.title, path: `/blog/${post.slug}` }
+        ],
+        jsonLd: articleSchema(SITE_URL, {
           headline: post.title,
           description,
-          datePublished: post.published_at,
-          dateModified: post.updated_at || post.published_at,
-          author: {
-            '@type': 'Person',
-            name: post.author_name || 'lehko.space'
-          },
-          mainEntityOfPage: `${SITE_URL}/blog/${post.slug}`,
-          image: absoluteAssetUrl(post.featured_image) || undefined
-        }
+          slug: post.slug,
+          image: post.featured_image,
+          publishedTime: post.published_at,
+          modifiedTime: post.updated_at || post.published_at,
+          author: post.author_name
+        })
       });
     } catch (error) {
       next(error);
     }
-  });
-
-  // Головна та index.html — завжди без кешу, щоб браузер підхоплював нові assets
-  app.get('/', (req, res) => {
-    sendSpaIndex(res, 200);
-  });
-  app.get('/index.html', (req, res) => {
-    sendSpaIndex(res, 200);
   });
 
   app.use(express.static(frontendPath, {
@@ -514,15 +590,51 @@ if (process.env.NODE_ENV === 'production') {
     }
   }));
 
+  // Utility / private routes that must return 200 but never be indexed.
+  const NOINDEX_ROUTES = new Set([
+    '/login',
+    '/verify-email',
+    '/confirm-password-change',
+    '/reset-password',
+    '/dashboard',
+    '/admin',
+    '/settings',
+    '/setup',
+    '/utm-builder',
+    '/link-shortener',
+    '/console-code',
+    '/success',
+    '/pixel.js'
+  ]);
+  const NOINDEX_PREFIXES = ['/report/', '/r/', '/track/', '/home-preview/', '/app-preview/'];
+
   // SPA fallback: known routes → 200; unknown → real 404 (still serves index.html for client NotFound).
   // Nginx must proxy HTML fallback to Node (not try_files → index.html) or Soft 404 persists.
   app.get('*', (req, res) => {
     const pathname = req.path || '/';
-    if (isKnownSpaRoute(pathname)) {
-      return sendSpaIndex(res, 200);
+
+    if (NOINDEX_ROUTES.has(pathname) || NOINDEX_PREFIXES.some((p) => pathname.startsWith(p))) {
+      return sendSpaIndex(res, 200, {
+        title: 'Lehko',
+        description: '',
+        omitCanonical: true,
+        noindex: true
+      });
     }
+
+    if (isKnownSpaRoute(pathname)) {
+      // Known route without a dedicated SEO handler → keep it out of the index and
+      // never leak the default homepage canonical.
+      return sendSpaIndex(res, 200, {
+        title: 'Lehko',
+        description: '',
+        omitCanonical: true,
+        noindex: true
+      });
+    }
+
     return sendSpaIndex(res, 404, {
-      title: 'Сторінку не знайдено | lehko.space',
+      title: 'Сторінку не знайдено | Lehko',
       description: 'Запитувану сторінку не знайдено.',
       omitCanonical: true,
       noindex: true

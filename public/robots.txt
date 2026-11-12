@@ -1,7 +1,16 @@
 User-agent: *
 Allow: /
 
-# Skip technical and private routes
+# ── Public indexable pages ───────────────────────────────────────────────────
+# /, /guide, /blog, /blog/*, /terms, /privacy, /refund are allowed by default.
+
+# ── Category A: publicly reachable but must NOT be indexed ───────────────────
+# Crawling is intentionally ALLOWED so Googlebot can read the "noindex" directive
+# (meta robots + X-Robots-Tag). Do NOT Disallow these — a robots-blocked URL hides
+# the noindex and can keep the page stuck in the index.
+#   /login, /verify-email, /confirm-password-change, /reset-password, /success
+
+# ── Category B: private / technical — must not be crawled ────────────────────
 Disallow: /api/
 Disallow: /track/
 Disallow: /r/
@@ -10,9 +19,13 @@ Disallow: /admin
 Disallow: /settings
 Disallow: /setup
 Disallow: /console-code
+Disallow: /utm-builder
+Disallow: /link-shortener
 Disallow: /report/
-Disallow: /success
-Disallow: /login
-Disallow: /register
+Disallow: /home-new
+Disallow: /home-preview/
+Disallow: /app-preview/
+Disallow: /pixel.js
+Disallow: /tracker.js
 
 Sitemap: https://lehko.space/sitemap.xml

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import Layout from '../components/Layout.jsx';
 import api from '../config/api.js';
-import { Code, Settings, Copy, Check, ExternalLink, FileCode, Tag, Plus, Edit, Trash2, Globe, X, RefreshCw, BookOpen, AlertCircle, HelpCircle, Sliders, MousePointerClick } from 'lucide-react';
+import { Code, Settings, Copy, Check, ExternalLink, FileCode, Tag, Plus, Edit, Trash2, Globe, X, RefreshCw, BookOpen, AlertCircle, HelpCircle, Sliders, MousePointerClick, Lightbulb, AlertTriangle, Lock, XCircle, FlaskConical, CheckCircle2, ClipboardList, FileText, BarChart3, ShieldCheck, Clock, RotateCw, Download, Upload, Target, DollarSign, Link as LinkIcon, Radio } from 'lucide-react';
 
 export default function Setup() {
   const { t } = useTranslation();
@@ -414,7 +414,7 @@ window.__lehkoConfig = {
                 <h3 className="text-lg font-semibold text-slate-800 mb-4">{t('setup.addNewSite')}</h3>
                 <div className="mb-4 bg-blue-50 border border-blue-200 rounded-lg p-3">
                   <p className="text-xs text-blue-800">
-                    💡 <strong>{t('common.help')}:</strong> {t('setup.tipDomain')}
+                    <Lightbulb className="w-3.5 h-3.5 inline text-blue-600" /> <strong>{t('common.help')}:</strong> {t('setup.tipDomain')}
                   </p>
                 </div>
                 <form onSubmit={handleAddWebsite} className="space-y-4">
@@ -443,7 +443,7 @@ window.__lehkoConfig = {
                       className="w-full px-4 py-2.5 bg-white rounded-lg border border-slate-200 focus:ring-2 focus:ring-violet-500 transition-all text-slate-900 placeholder-slate-400"
                     />
                     <p className="text-xs text-slate-500 mt-2">
-                      💡 {t('setup.siteDomainHint')}
+                      <Lightbulb className="w-3.5 h-3.5 inline text-slate-400" /> {t('setup.siteDomainHint')}
                     </p>
                   </div>
                   <div className="flex justify-end space-x-3">
@@ -474,7 +474,7 @@ window.__lehkoConfig = {
                 <div className="flex items-start space-x-3">
                   <AlertCircle className="w-6 h-6 text-amber-600 flex-shrink-0 mt-0.5" />
                   <div className="flex-1">
-                    <h3 className="text-lg font-semibold text-amber-800 dark:text-amber-200 mb-2">⚠️ {t('setup.apiWarningTitle')}</h3>
+                    <h3 className="text-lg font-semibold text-amber-800 dark:text-amber-200 mb-2"><AlertTriangle className="w-5 h-5 inline text-amber-600" /> {t('setup.apiWarningTitle')}</h3>
                     <p className="text-sm text-amber-800 dark:text-slate-200 mb-3">
                       {t('setup.apiWarningLocalhost')}
                     </p>
@@ -482,13 +482,13 @@ window.__lehkoConfig = {
                       {t('setup.apiWarningProduction')}
                     </p>
                     <div className="bg-red-50 border border-red-200 dark:bg-slate-800 dark:border-slate-600 rounded-lg p-3 mb-3">
-                      <p className="text-sm text-red-800 dark:text-amber-200 font-semibold mb-1">🔒 {t('setup.httpsCritical')}</p>
+                      <p className="text-sm text-red-800 dark:text-amber-200 font-semibold mb-1"><Lock className="w-4 h-4 inline text-red-600" /> {t('setup.httpsCritical')}</p>
                       <p className="text-xs text-red-700 dark:text-slate-300 mb-2">
                         {t('setup.httpsCriticalDesc')}
                       </p>
                       <div className="bg-white dark:bg-slate-900 rounded p-2 mt-2">
                         <p className="text-xs text-red-800 dark:text-slate-200 mb-1"><strong>{t('setup.httpsCorrect')}</strong> <code className="bg-green-100 dark:bg-emerald-900/40 dark:text-emerald-200 px-1 rounded">https://lehko.space</code></p>
-                        <p className="text-xs text-red-700 dark:text-slate-300">❌ <strong>{t('setup.httpsWrong')}</strong> <code className="bg-red-100 dark:bg-rose-900/40 dark:text-rose-200 px-1 rounded">http://lehko.space</code></p>
+                        <p className="text-xs text-red-700 dark:text-slate-300"><XCircle className="w-3.5 h-3.5 inline text-red-600" /> <strong>{t('setup.httpsWrong')}</strong> <code className="bg-red-100 dark:bg-rose-900/40 dark:text-rose-200 px-1 rounded">http://lehko.space</code></p>
                       </div>
                     </div>
                     <div className="bg-white dark:bg-slate-900 rounded-lg p-3 border border-amber-200 dark:border-slate-600 mb-3">
@@ -496,7 +496,7 @@ window.__lehkoConfig = {
                       <code className="text-xs text-amber-800 dark:text-amber-200">https://lehko.space</code> або <code className="text-xs text-amber-800 dark:text-amber-200">https://api.yourdomain.com</code>
                     </div>
                     <p className="text-xs text-amber-700 dark:text-slate-400">
-                      💡 {t('setup.apiWhere')}
+                      <Lightbulb className="w-3.5 h-3.5 inline text-amber-600" /> {t('setup.apiWhere')}
                     </p>
                   </div>
                 </div>
@@ -521,14 +521,14 @@ window.__lehkoConfig = {
                         <li>{t('setup.htmlCheck')}</li>
                       </ul>
                       <p className="text-xs text-blue-700 dark:text-slate-300 mt-2">
-                        💡 {t('setup.checkTip')}
+                        <Lightbulb className="w-3.5 h-3.5 inline text-blue-600" /> {t('setup.checkTip')}
                       </p>
                       <p className="text-xs text-blue-700 dark:text-slate-300 mt-1">
-                        🏷️ {t('setup.gtmTip')}
+                        <Tag className="w-3.5 h-3.5 inline text-blue-600" /> {t('setup.gtmTip')}
                       </p>
                       <div className="mt-3 pt-3 border-t border-blue-200 dark:border-slate-700">
                         <p className="text-xs text-blue-700 mb-1">
-                          🧪 <a href={`${API_BASE}/tracker-test.html`} target="_blank" rel="noopener noreferrer" className="underline font-semibold">{t('setup.testPage')}</a>
+                          <FlaskConical className="w-3.5 h-3.5 inline text-blue-600" /> <a href={`${API_BASE}/tracker-test.html`} target="_blank" rel="noopener noreferrer" className="underline font-semibold">{t('setup.testPage')}</a>
                         </p>
                       </div>
                     </div>
@@ -641,11 +641,13 @@ window.__lehkoConfig = {
                               }`}
                             >
                               <span className={`w-2 h-2 rounded-full ${website.is_connected ? 'bg-green-600' : 'bg-red-600'}`}></span>
-                              <span>{website.is_connected ? '✅ ' + t('setup.connectedStatus') : '❌ ' + t('setup.notConnectedStatus')}</span>
+                              <span>{website.is_connected
+                                ? <><CheckCircle2 className="w-3.5 h-3.5 inline text-green-600" /> {t('setup.connectedStatus')}</>
+                                : <><XCircle className="w-3.5 h-3.5 inline text-red-600" /> {t('setup.notConnectedStatus')}</>}</span>
                             </span>
                             {!website.is_connected && website.domain && !isLocalhost(website.domain) && (
                               <div className="text-xs text-slate-500 bg-slate-50 rounded-lg p-3 mt-2 border border-slate-200">
-                                <p className="mb-2 font-semibold text-slate-700">💡 {t('setup.trackerNotFound')}</p>
+                                <p className="mb-2 font-semibold text-slate-700"><Lightbulb className="w-3.5 h-3.5 inline text-amber-600" /> {t('setup.trackerNotFound')}</p>
                                 <ol className="list-decimal list-inside space-y-1 ml-1">
                                   <li>{t('setup.trackerNotFound1')}</li>
                                   <li>{t('setup.trackerNotFound2')}</li>
@@ -654,25 +656,25 @@ window.__lehkoConfig = {
                                 </ol>
                                 <div className="mt-2 pt-2 border-t border-slate-200 space-y-2">
                                   <p className="text-slate-600">
-                                    📋 {t('setup.quickCheck')}
+                                    <ClipboardList className="w-3.5 h-3.5 inline text-slate-500" /> {t('setup.quickCheck')}
                                   </p>
                                   <p className="text-indigo-700 font-medium">
-                                    🏷️ {t('setup.gtmNote')}
+                                    <Tag className="w-3.5 h-3.5 inline text-indigo-600" /> {t('setup.gtmNote')}
                                   </p>
                                 </div>
                               </div>
                             )}
                             {website.is_connected && (
                               <div className="text-xs text-green-600 bg-green-50 rounded-lg p-3 mt-2 border border-green-200">
-                                <p className="font-semibold mb-2">✓ {t('setup.trackerFound')}</p>
+                                <p className="font-semibold mb-2"><CheckCircle2 className="w-4 h-4 inline text-green-600" /> {t('setup.trackerFound')}</p>
                                 <div className="space-y-1 text-green-700">
-                                  <p>✅ {t('setup.verificationActive')}</p>
-                                  <p>✅ {t('setup.autoClicks')}</p>
-                                  <p>✅ {t('setup.autoConversions')}</p>
+                                  <p><CheckCircle2 className="w-3.5 h-3.5 inline text-green-600" /> {t('setup.verificationActive')}</p>
+                                  <p><CheckCircle2 className="w-3.5 h-3.5 inline text-green-600" /> {t('setup.autoClicks')}</p>
+                                  <p><CheckCircle2 className="w-3.5 h-3.5 inline text-green-600" /> {t('setup.autoConversions')}</p>
                                 </div>
                                 <div className="mt-2 pt-2 border-t border-green-200">
                                   <p className="text-green-600">
-                                    💡 {t('setup.guarantees')}
+                                    <ShieldCheck className="w-3.5 h-3.5 inline text-green-600" /> {t('setup.guarantees')}
                                   </p>
                                 </div>
                               </div>
@@ -701,7 +703,7 @@ window.__lehkoConfig = {
                               </button>
                               {!website.is_connected && (
                                 <div className="text-xs text-slate-500">
-                                  <p className="mb-1">💡 {t('setup.checkMayTake')}</p>
+                                  <p className="mb-1"><Lightbulb className="w-3.5 h-3.5 inline text-slate-400" /> {t('setup.checkMayTake')}</p>
                                   <p className="text-slate-400">
                                     {t('setup.checkHow')}
                                   </p>
@@ -709,9 +711,9 @@ window.__lehkoConfig = {
                               )}
                               {website.is_connected && (
                                 <div className="text-xs text-green-600 space-y-1">
-                                  <p>✓ {t('setup.lastCheckJust')}</p>
+                                  <p><CheckCircle2 className="w-3.5 h-3.5 inline text-green-600" /> {t('setup.lastCheckJust')}</p>
                                   <p className="text-green-500">
-                                    🔄 {t('setup.autoCheckEvery')}
+                                    <RotateCw className="w-3.5 h-3.5 inline" /> {t('setup.autoCheckEvery')}
                                   </p>
                                 </div>
                               )}
@@ -799,7 +801,7 @@ window.__lehkoConfig = {
               
               {/* Info Box with Site Details */}
               <div className="mb-4 bg-gradient-to-r from-violet-50 to-indigo-50 rounded-xl p-4 border-2 border-violet-200">
-                <h4 className="font-semibold text-slate-800 mb-3">📋 {t('setup.siteInfo')}</h4>
+                <h4 className="font-semibold text-slate-800 mb-3"><ClipboardList className="w-4 h-4 inline text-violet-600" /> {t('setup.siteInfo')}</h4>
                 <div className="space-y-2 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-600">{t('setup.siteId')}</span>
@@ -851,7 +853,7 @@ window.__lehkoConfig = {
 
               <div className="mb-4">
                 <label className="block text-sm font-semibold text-slate-700 mb-2">
-                  ✅ {t('setup.readyCode')}
+                  <CheckCircle2 className="w-4 h-4 inline text-green-600" /> {t('setup.readyCode')}
                 </label>
                 <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 relative">
                   <button
@@ -873,9 +875,9 @@ window.__lehkoConfig = {
                 </div>
                 {showCodeModal?.id && (
                   <p className="text-xs text-slate-500 mt-2">
-                    ✅ {t('setup.siteIdInCode')} ({showCodeModal.id})
+                    <CheckCircle2 className="w-3.5 h-3.5 inline text-green-600" /> {t('setup.siteIdInCode')} ({showCodeModal.id})
                     {!API_BASE.includes('localhost') && (
-                      <span className="block mt-1">✅ {t('setup.apiInCode')} ({API_BASE})</span>
+                      <span className="block mt-1"><CheckCircle2 className="w-3.5 h-3.5 inline text-green-600" /> {t('setup.apiInCode')} ({API_BASE})</span>
                     )}
                   </p>
                 )}
@@ -883,7 +885,7 @@ window.__lehkoConfig = {
 
               {/* Detailed Instructions */}
               <div className="mb-4 bg-blue-50 border border-blue-200 rounded-xl p-4">
-                <h4 className="font-semibold text-blue-800 mb-3">📖 {t('setup.stepByStep')}</h4>
+                <h4 className="font-semibold text-blue-800 mb-3"><BookOpen className="w-4 h-4 inline text-blue-600" /> {t('setup.stepByStep')}</h4>
                 <ol className="list-decimal list-inside space-y-2 text-sm text-blue-800">
                   <li>{t('setup.stepCopy')}</li>
                   <li>{t('setup.stepOpenHtml')}</li>
@@ -899,7 +901,7 @@ window.__lehkoConfig = {
 
               {/* Where to find info */}
               <div className="bg-green-50 border border-green-200 rounded-xl p-4">
-                <h4 className="font-semibold text-green-800 mb-2">💡 {t('setup.whereFindData')}</h4>
+                <h4 className="font-semibold text-green-800 mb-2"><Lightbulb className="w-4 h-4 inline text-green-600" /> {t('setup.whereFindData')}</h4>
                 <ul className="text-sm text-green-800 space-y-1 list-disc list-inside">
                   <li>{t('setup.whereSiteId')}</li>
                   <li>{t('setup.whereApiUrl')} ({API_BASE})</li>
@@ -1137,13 +1139,13 @@ window.__lehkoConfig = {
               <h3 className="text-lg font-semibold text-emerald-800 mb-2">{t('setup.autoTrackerTitle')}</h3>
               <p className="text-sm text-emerald-700 mb-3">{t('setup.autoTrackerIntro')}</p>
               <ul className="text-sm text-emerald-700 space-y-1.5">
-                <li>✅ {t('setup.autoPropagation')}</li>
-                <li>✅ {t('setup.autoCrossPages')}</li>
-                <li>✅ {t('setup.autoFindsButtons')}</li>
-                <li>✅ {t('setup.autoLead')}</li>
-                <li>✅ {t('setup.autoSale')}</li>
-                <li>✅ {t('setup.autoDeferred')}</li>
-                <li>✅ {t('setup.autoAnyBuilder')}</li>
+                <li><CheckCircle2 className="w-4 h-4 inline text-emerald-600" /> {t('setup.autoPropagation')}</li>
+                <li><CheckCircle2 className="w-4 h-4 inline text-emerald-600" /> {t('setup.autoCrossPages')}</li>
+                <li><CheckCircle2 className="w-4 h-4 inline text-emerald-600" /> {t('setup.autoFindsButtons')}</li>
+                <li><CheckCircle2 className="w-4 h-4 inline text-emerald-600" /> {t('setup.autoLead')}</li>
+                <li><CheckCircle2 className="w-4 h-4 inline text-emerald-600" /> {t('setup.autoSale')}</li>
+                <li><CheckCircle2 className="w-4 h-4 inline text-emerald-600" /> {t('setup.autoDeferred')}</li>
+                <li><CheckCircle2 className="w-4 h-4 inline text-emerald-600" /> {t('setup.autoAnyBuilder')}</li>
               </ul>
             </div>
 
@@ -1213,7 +1215,7 @@ window.__lehkoConfig = {
             {/* Done */}
             <div className="mb-6 bg-green-50 rounded-xl p-5 border-2 border-green-300">
               <div className="flex items-center gap-3 mb-2">
-                <span className="w-10 h-10 rounded-full bg-green-600 text-white flex items-center justify-center text-lg font-bold flex-shrink-0">✓</span>
+                <span className="w-10 h-10 rounded-full bg-green-600 text-white flex items-center justify-center flex-shrink-0"><Check className="w-5 h-5" /></span>
                 <h3 className="text-lg font-semibold text-green-800">{t('setup.doneTitle')}</h3>
               </div>
               <p className="text-sm text-green-700 ml-[52px] mb-2">
@@ -1363,14 +1365,14 @@ window.__lehkoConfig = {
             <div className="mb-8">
               <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                 {[
-                  { step: '1', icon: '🔗', titleKey: 'guideStep1', descKey: 'guideFlowClick' },
-                  { step: '2', icon: '📡', titleKey: 'guideStep2', descKey: 'guideFlowCapture' },
-                  { step: '3', icon: '🔄', titleKey: 'guideStep3', descKey: 'guideFlowSpread' },
-                  { step: '4', icon: '🖱️', titleKey: 'guideStep4', descKey: 'guideFlowLead' },
-                  { step: '5', icon: '💰', titleKey: 'guideStep5', descKey: 'guideFlowSale' },
+                  { step: '1', icon: LinkIcon, titleKey: 'guideStep1', descKey: 'guideFlowClick' },
+                  { step: '2', icon: Radio, titleKey: 'guideStep2', descKey: 'guideFlowCapture' },
+                  { step: '3', icon: RotateCw, titleKey: 'guideStep3', descKey: 'guideFlowSpread' },
+                  { step: '4', icon: MousePointerClick, titleKey: 'guideStep4', descKey: 'guideFlowLead' },
+                  { step: '5', icon: DollarSign, titleKey: 'guideStep5', descKey: 'guideFlowSale' },
                 ].map((item, i) => (
                   <div key={i} className="bg-slate-50 rounded-xl p-4 border border-slate-200 text-center">
-                    <div className="text-2xl mb-2">{item.icon}</div>
+                    <div className="mb-2 flex justify-center text-violet-600"><item.icon className="w-6 h-6" /></div>
                     <div className="text-xs font-bold text-violet-600 mb-1">{t('setup.stepLabel')} {item.step}</div>
                     <h4 className="font-semibold text-slate-800 mb-1">{t('setup.' + item.titleKey)}</h4>
                     <p className="text-xs text-slate-600">{t('setup.' + item.descKey)}</p>

@@ -317,15 +317,15 @@ export default function ClicksBentoChart({
           <div
             data-bento-item
             style={{ '--bento-delay': '0.04s' }}
-            className="relative overflow-hidden rounded-3xl bg-[#111827] p-5 text-white lg:row-span-2 dark:bg-[#0b1220]"
+            className="relative overflow-hidden rounded-3xl bg-slate-50 p-5 text-slate-900 lg:row-span-2 dark:bg-[#0b1220] dark:text-white"
           >
-            <p className="relative z-10 mb-3 text-sm font-medium text-slate-300">
+            <p className="relative z-10 mb-3 text-sm font-medium text-slate-500 dark:text-slate-300">
               {t('dashboard.bentoHeroTitle', { range: rangeLabel })}
             </p>
-            <div className="relative z-10 text-[52px] font-bold leading-none tracking-[-0.05em] text-white">
+            <div className="relative z-10 text-[52px] font-bold leading-none tracking-[-0.05em] text-slate-900 dark:text-white">
               {formatCompact(totalClicks, locale)}
             </div>
-            <p className="relative z-10 mt-2 text-sm text-slate-300">
+            <p className="relative z-10 mt-2 text-sm text-slate-500 dark:text-slate-300">
               {t('dashboard.bentoHeroSubtitle')}
             </p>
             <div

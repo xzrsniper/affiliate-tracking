@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Mail, Lock } from 'lucide-react';
+import { Mail, Lock, Check } from 'lucide-react';
 import api from '../config/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import Logo from '../components/Logo.jsx';
+import { PublicLogo } from '../components/PublicLayout.jsx';
 
 const ENV_GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
@@ -18,7 +18,7 @@ export default function Login() {
     const id = (ENV_GOOGLE_CLIENT_ID || '').trim();
     return id && id !== 'YOUR_GOOGLE_CLIENT_ID' ? id : '';
   });
-  
+
   const [formData, setFormData] = useState({
     email: '',
     password: ''
@@ -38,7 +38,7 @@ export default function Login() {
   // Використовуємо ref для зберігання актуальних значень
   const loginRef = useRef(login);
   const navigateRef = useRef(navigate);
-  
+
   // Оновлюємо ref при зміні
   useEffect(() => {
     loginRef.current = login;
@@ -79,7 +79,7 @@ export default function Login() {
       });
 
       const { token, user } = result.data;
-      
+
       // Використовуємо актуальні значення з ref
       if (loginRef.current && navigateRef.current) {
         loginRef.current(token, user);
@@ -158,7 +158,7 @@ export default function Login() {
 
     try {
       setGoogleLoading(true);
-      
+
       // Використовуємо OAuth2 redirect flow замість popup
       // Це працює навіть якщо popup заблокований
       const client = window.google.accounts.oauth2.initTokenClient({
@@ -174,15 +174,15 @@ export default function Login() {
               accessToken: tokenResponse.access_token
             });
 
-                const { token, user } = result.data;
-                
-                if (loginRef.current && navigateRef.current) {
-                  loginRef.current(token, user);
+            const { token, user } = result.data;
 
-                  // Admin panel is only accessible via email login, not Google OAuth
-                  // Redirect all Google OAuth users to dashboard, even if they are super_admin
-                  navigateRef.current('/dashboard');
-                }
+            if (loginRef.current && navigateRef.current) {
+              loginRef.current(token, user);
+
+              // Admin panel is only accessible via email login, not Google OAuth
+              // Redirect all Google OAuth users to dashboard, even if they are super_admin
+              navigateRef.current('/dashboard');
+            }
           } catch (err) {
             console.error('Google login error:', err);
             console.error('Error response:', err.response);
@@ -193,10 +193,10 @@ export default function Login() {
           }
         }
       });
-      
+
       // Використовуємо requestAccessToken без popup
       client.requestAccessToken({ prompt: 'consent' });
-      
+
     } catch (error) {
       console.error('Error with Google Sign-In:', error);
       setError(t('login.googleError'));
@@ -315,371 +315,304 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f4f6]">
-      <div className="grid min-h-screen w-full grid-cols-1 lg:grid-cols-[46%_54%]">
-        <aside className="hidden lg:flex flex-col justify-center bg-[linear-gradient(135deg,#0b2530_0%,#6d28d9_40%,#7c3aed_70%,#8b5cf6_100%)] px-14 py-16 text-white relative overflow-hidden">
-          <div className="absolute -top-28 -right-20 h-[390px] w-[390px] rounded-full bg-white/10" />
-          <div className="absolute -bottom-24 -left-16 h-[320px] w-[320px] rounded-full bg-white/10" />
-          <div className="relative z-10">
-            <div className="mb-12">
-              <Logo size="lg" variant="dark-bg" linkTo={null} />
+    <div className="p6">
+      <div className="p6-auth">
+        {/* Marketing aside */}
+        <aside className="p6-auth__aside">
+          <div className="p6-auth__aside-glow" />
+          <div style={{ position: 'relative' }}>
+            <div style={{ marginBottom: 40 }}>
+              <PublicLogo className="p6-nav__logo" />
             </div>
-            <h1 className="text-[50px] font-extrabold leading-[1.08] tracking-[-0.03em] mb-4">
+            <h2>
               {t('login.marketingHeadlineLine1')}<br />{t('login.marketingHeadlineLine2')}
-            </h1>
-            <p className="text-white/75 text-[15px] leading-relaxed mb-10 max-w-md">
-              {t('login.marketingSubline')}
-            </p>
-            <ul className="space-y-3 text-white/90 text-sm">
-              <li className="flex items-center gap-3"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px]">✓</span>{t('login.marketingBullet1')}</li>
-              <li className="flex items-center gap-3"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px]">✓</span>{t('login.marketingBullet2')}</li>
-              <li className="flex items-center gap-3"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px]">✓</span>{t('login.marketingBullet3')}</li>
-              <li className="flex items-center gap-3"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px]">✓</span>{t('login.marketingBullet4')}</li>
-              <li className="flex items-center gap-3"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/20 text-[11px]">✓</span>{t('login.marketingBullet5')}</li>
+            </h2>
+            <p>{t('login.marketingSubline')}</p>
+            <ul className="p6-auth__bullets">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <li key={n}><Check size={16} /> {t(`login.marketingBullet${n}`)}</li>
+              ))}
             </ul>
-
-            <div className="mt-12 grid grid-cols-3 gap-5 max-w-md">
-              <div className="rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-center backdrop-blur">
-                <p className="text-2xl font-extrabold leading-none">2.4M</p>
-                <p className="mt-1 text-xs text-white/75">{t('login.metricClicksTracked')}</p>
-              </div>
-              <div className="rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-center backdrop-blur">
-                <p className="text-2xl font-extrabold leading-none">18K</p>
-                <p className="mt-1 text-xs text-white/75">{t('login.metricConversions')}</p>
-              </div>
-              <div className="rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-center backdrop-blur">
-                <p className="text-2xl font-extrabold leading-none">99.9%</p>
-                <p className="mt-1 text-xs text-white/75">{t('login.metricUptime')}</p>
-              </div>
+            <div className="p6-auth__metrics">
+              <div className="p6-auth__metric"><strong>2.4M</strong><span>{t('login.metricClicksTracked')}</span></div>
+              <div className="p6-auth__metric"><strong>18K</strong><span>{t('login.metricConversions')}</span></div>
+              <div className="p6-auth__metric"><strong>99.9%</strong><span>{t('login.metricUptime')}</span></div>
             </div>
           </div>
         </aside>
 
-        <section className="flex items-center justify-center bg-[#f7fbfd] p-8 sm:p-10">
-          <div className="w-full max-w-[420px]">
-        {/* Logo */}
-        <div className="text-center mb-8 lg:hidden">
-          <div className="flex justify-center mb-4">
-            <Logo size="xl" showText={true} linkTo={null} />
-          </div>
-          <p className="text-slate-500">
-            {isRegister ? t('login.createYourAccount') : t('login.signInToContinue')}
-          </p>
-        </div>
-
-        {/* Form Card */}
-        <div className="bg-white rounded-[20px] border border-slate-300 p-10 shadow-[0_4px_24px_rgba(0,0,0,0.06)]">
-          {!showCheckEmail && !showForgotPassword && (
-            <div className="mb-6">
-              <h2 className="text-[28px] font-bold text-slate-900 tracking-tight leading-tight">
-                {isRegister ? t('login.createYourAccount') : t('login.welcomeBack')}
-              </h2>
-              <p className="text-slate-500 mt-1 text-sm">
-                {isRegister ? t('login.signUpLehko') : t('login.signInTrackFlow')}
-              </p>
-              <div className="mt-5 rounded-[10px] bg-slate-100 p-[3px] grid grid-cols-2 gap-1">
-                <button
-                  type="button"
-                  onClick={() => { setIsRegister(false); setError(''); setEmailNotVerifiedEmail(''); }}
-                  className={`rounded-lg py-2 text-sm font-medium transition ${!isRegister ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  {t('login.signIn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setIsRegister(true); setError(''); setEmailNotVerifiedEmail(''); }}
-                  className={`rounded-lg py-2 text-sm font-medium transition ${isRegister ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                >
-                  {t('login.createAccount')}
-                </button>
-              </div>
+        {/* Form */}
+        <section className="p6-auth__main">
+          <div className="p6-auth__card">
+            <div className="p6-auth__mobile-logo">
+              <PublicLogo className="p6-nav__logo" />
             </div>
-          )}
 
-          {showCheckEmail ? (
-            <div className="space-y-6">
-              <h2 className="text-lg font-semibold text-slate-800">
-                {t('login.checkEmailTitle')}
-              </h2>
-              <p className="text-slate-600 text-sm">
-                {t('login.checkEmailText', { email: registeredEmail })}
-              </p>
-              <p className="text-slate-500 text-xs">
-                {t('login.checkEmailSpam')}
-              </p>
-              {resendSuccess && (
-                <p className="text-green-600 text-sm">{t('login.resendSuccess')}</p>
-              )}
-              <div className="flex flex-col gap-3">
+            {!showCheckEmail && !showForgotPassword && (
+              <div>
+                <h2 className="p6-auth__title">
+                  {isRegister ? t('login.createYourAccount') : t('login.welcomeBack')}
+                </h2>
+                <p className="p6-auth__sub">
+                  {isRegister ? t('login.signUpLehko') : t('login.signInTrackFlow')}
+                </p>
+                <div className="p6-auth__tabs">
+                  <button
+                    type="button"
+                    onClick={() => { setIsRegister(false); setError(''); setEmailNotVerifiedEmail(''); }}
+                    className={`p6-auth__tab${!isRegister ? ' is-active' : ''}`}
+                  >
+                    {t('login.signIn')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setIsRegister(true); setError(''); setEmailNotVerifiedEmail(''); }}
+                    className={`p6-auth__tab${isRegister ? ' is-active' : ''}`}
+                  >
+                    {t('login.createAccount')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {showCheckEmail ? (
+              <div className="p6-form" style={{ marginTop: 22 }}>
+                <h2 className="p6-auth__title">{t('login.checkEmailTitle')}</h2>
+                <p className="p6-form-note">{t('login.checkEmailText', { email: registeredEmail })}</p>
+                <p className="p6-form-note">{t('login.checkEmailSpam')}</p>
+                {resendSuccess && (
+                  <div className="p6-form-success">{t('login.resendSuccess')}</div>
+                )}
                 <button
                   type="button"
                   onClick={handleResendVerification}
                   disabled={resendLoading}
-                  className="w-full bg-violet-100 text-violet-700 font-medium py-2 px-4 rounded-xl hover:bg-violet-200 disabled:opacity-50"
+                  className="p6-btn p6-btn--ghost p6-btn--block"
                 >
                   {resendLoading ? t('login.pleaseWait') : t('login.resendVerification')}
                 </button>
                 <button
                   type="button"
                   onClick={() => { setShowCheckEmail(false); setError(''); setResendSuccess(false); }}
-                  className="w-full text-slate-600 hover:text-slate-800 text-sm font-medium"
+                  className="p6-auth__back"
                 >
                   {t('login.backToLogin')}
                 </button>
               </div>
-            </div>
-          ) : showForgotPassword ? (
-            <div className="space-y-6">
-              <h2 className="text-lg font-semibold text-slate-800">
-                {t('login.forgotPasswordTitle')}
-              </h2>
-              <p className="text-slate-600 text-sm">
-                {t('login.forgotPasswordDesc')}
-              </p>
-              {forgotSuccess ? (
-                <div className="space-y-4">
-                  <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-xl text-sm">
-                    {t('login.forgotPasswordSuccess')}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => { setShowForgotPassword(false); setForgotSuccess(false); setForgotEmail(''); setForgotError(''); }}
-                    className="w-full text-slate-600 hover:text-slate-800 text-sm font-medium"
-                  >
-                    {t('login.backToLogin')}
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleForgotPassword} className="space-y-4">
-                  {forgotError && (
-                    <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm">
-                      {forgotError}
+            ) : showForgotPassword ? (
+              <div className="p6-form" style={{ marginTop: 22 }}>
+                <h2 className="p6-auth__title">{t('login.forgotPasswordTitle')}</h2>
+                <p className="p6-form-note">{t('login.forgotPasswordDesc')}</p>
+                {forgotSuccess ? (
+                  <>
+                    <div className="p6-form-success">{t('login.forgotPasswordSuccess')}</div>
+                    <button
+                      type="button"
+                      onClick={() => { setShowForgotPassword(false); setForgotSuccess(false); setForgotEmail(''); setForgotError(''); }}
+                      className="p6-auth__back"
+                    >
+                      {t('login.backToLogin')}
+                    </button>
+                  </>
+                ) : (
+                  <form onSubmit={handleForgotPassword} className="p6-form">
+                    {forgotError && (
+                      <div className="p6-form-error">{forgotError}</div>
+                    )}
+                    <div className="p6-field">
+                      <label htmlFor="forgotEmail" className="p6-label">{t('login.emailAddress')}</label>
+                      <input
+                        id="forgotEmail"
+                        type="email"
+                        required
+                        className="p6-input"
+                        placeholder={t('login.emailExample')}
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                      />
                     </div>
-                  )}
-                  <div>
-                    <label htmlFor="forgotEmail" className="block text-sm font-medium text-slate-700 mb-2">
-                      {t('login.emailAddress')}
-                    </label>
+                    <button
+                      type="submit"
+                      disabled={forgotLoading}
+                      className="p6-btn p6-btn--primary p6-btn--block"
+                    >
+                      {forgotLoading ? t('login.pleaseWait') : t('login.forgotPasswordSend')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setShowForgotPassword(false); setForgotError(''); setForgotEmail(''); }}
+                      className="p6-auth__back"
+                    >
+                      {t('login.backToLogin')}
+                    </button>
+                  </form>
+                )}
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="p6-form" style={{ marginTop: 22 }}>
+                {error && (
+                  <div className={errorShake ? 'animate-shake' : ''}>
+                    <div className="p6-form-error">
+                      <p style={{ fontWeight: 700 }}>{t('login.errorTitle')}</p>
+                      <p style={{ marginTop: 4 }}>{error}</p>
+                    </div>
+                    {emailNotVerifiedEmail && (
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        disabled={resendLoading}
+                        className="p6-link"
+                        style={{ marginTop: 8, background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.86rem' }}
+                      >
+                        {resendLoading ? t('login.pleaseWait') : t('login.resendVerification')}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className="p6-field">
+                  <label htmlFor="email" className="p6-label">{t('login.emailAddress')}</label>
+                  <div className="p6-input-wrap">
+                    <Mail size={16} />
                     <input
-                      id="forgotEmail"
+                      id="email"
+                      name="email"
                       type="email"
+                      autoComplete="email"
                       required
-                      className="w-full px-3 py-2.5 bg-white rounded-[10px] border border-slate-300 focus:ring-2 focus:ring-violet-500 transition-all text-slate-900 placeholder-slate-400"
-                      placeholder={t('login.emailExample')}
-                      value={forgotEmail}
-                      onChange={(e) => setForgotEmail(e.target.value)}
+                      className="p6-input p6-input--icon"
+                      placeholder="you@example.com"
+                      value={formData.email}
+                      onChange={handleChange}
                     />
                   </div>
-                  <button
-                    type="submit"
-                    disabled={forgotLoading}
-                    className="w-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-semibold py-3 px-4 rounded-xl hover:from-violet-700 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-violet-500/25"
-                  >
-                    {forgotLoading ? t('login.pleaseWait') : t('login.forgotPasswordSend')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setShowForgotPassword(false); setForgotError(''); setForgotEmail(''); }}
-                    className="w-full text-slate-600 hover:text-slate-800 text-sm font-medium"
-                  >
-                    {t('login.backToLogin')}
-                  </button>
-                </form>
-              )}
-            </div>
-          ) : (
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {error && (
-              <div className={`space-y-2 ${errorShake ? 'animate-shake' : ''}`}>
-                <div className="bg-red-50 border-2 border-red-300 text-red-700 px-4 py-4 rounded-xl text-sm flex items-start gap-3">
-                  <svg className="w-5 h-5 flex-shrink-0 mt-0.5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                  <div>
-                    <p className="font-semibold">{t('login.errorTitle')}</p>
-                    <p className="mt-1">{error}</p>
+                </div>
+
+                <div className="p6-field">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <label htmlFor="password" className="p6-label">{t('login.password')}</label>
+                    {!isRegister && (
+                      <button
+                        type="button"
+                        onClick={() => { setShowForgotPassword(true); setForgotEmail(formData.email); setError(''); }}
+                        className="p6-link"
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.8rem' }}
+                      >
+                        {t('login.forgotPassword')}
+                      </button>
+                    )}
+                  </div>
+                  <div className="p6-input-wrap">
+                    <Lock size={16} />
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      autoComplete={isRegister ? 'new-password' : 'current-password'}
+                      required
+                      className="p6-input p6-input--icon"
+                      placeholder="••••••••"
+                      value={formData.password}
+                      onChange={handleChange}
+                    />
                   </div>
                 </div>
-                {emailNotVerifiedEmail && (
-                  <button
-                    type="button"
-                    onClick={handleResendVerification}
-                    disabled={resendLoading}
-                    className="text-sm text-violet-600 hover:underline"
-                  >
-                    {resendLoading ? t('login.pleaseWait') : t('login.resendVerification')}
-                  </button>
+
+                {isRegister && (
+                  <>
+                    <div className="p6-field">
+                      <label htmlFor="confirmPassword" className="p6-label">{t('login.confirmPasswordLabel')}</label>
+                      <input
+                        id="confirmPassword"
+                        name="confirmPassword"
+                        type="password"
+                        autoComplete="new-password"
+                        required={isRegister}
+                        className="p6-input"
+                        placeholder="••••••••"
+                        value={formData.confirmPassword}
+                        onChange={handleChange}
+                      />
+                    </div>
+                    <label className="p6-checkbox">
+                      <input
+                        type="checkbox"
+                        name="agree"
+                        checked={formData.agree}
+                        onChange={handleChange}
+                        required={isRegister}
+                      />
+                      <span>
+                        {t('login.agreePrefix')}{' '}
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="p6-link">{t('login.agreeTerms')}</a>,{' '}
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="p6-link">{t('login.agreePrivacy')}</a>{' '}
+                        {t('login.agreeAnd')}{' '}
+                        <a href="/refund" target="_blank" rel="noopener noreferrer" className="p6-link">{t('login.agreeRefund')}</a>
+                      </span>
+                    </label>
+                  </>
                 )}
-              </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || (isRegister && !formData.agree)}
+                  className="p6-btn p6-btn--primary p6-btn--block"
+                >
+                  {loading
+                    ? t('login.pleaseWait')
+                    : isRegister
+                    ? t('login.createAccount')
+                    : t('login.signIn')}
+                </button>
+              </form>
             )}
 
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-2">
-                {t('login.emailAddress')}
-              </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  className="w-full pl-10 pr-3 py-2.5 bg-white rounded-[10px] border border-slate-300 focus:ring-2 focus:ring-violet-500 transition-all text-slate-900 placeholder-slate-400"
-                  placeholder="you@example.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
+            {!showCheckEmail && !showForgotPassword && (
+              <>
+                <div className="p6-auth__divider">{t('login.or')}</div>
 
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-                  {t('login.password')}
-                </label>
-                {!isRegister && (
+                {(resolvedGoogleClientId || !publicConfigFetched) && (
                   <button
-                    type="button"
-                    onClick={() => { setShowForgotPassword(true); setForgotEmail(formData.email); setError(''); }}
-                    className="text-xs text-violet-600 hover:text-violet-700 font-medium"
+                    onClick={handleGoogleButtonClick}
+                    disabled={googleLoading || !resolvedGoogleClientId}
+                    className="p6-auth__google"
                   >
-                    {t('login.forgotPassword')}
+                    <svg className="w-5 h-5" viewBox="0 0 24 24" width="20" height="20">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                    </svg>
+                    <span>
+                      {googleLoading
+                        ? t('login.signingIn')
+                        : !resolvedGoogleClientId && !publicConfigFetched
+                        ? t('common.loading')
+                        : !resolvedGoogleClientId
+                        ? t('login.googleNotConfigured')
+                        : t('login.continueWithGoogle')}
+                    </span>
                   </button>
                 )}
-              </div>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  required
-                  className="w-full pl-10 pr-3 py-2.5 bg-white rounded-[10px] border border-slate-300 focus:ring-2 focus:ring-violet-500 transition-all text-slate-900 placeholder-slate-400"
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={handleChange}
-                />
-              </div>
-            </div>
 
-            {isRegister && (
-              <>
-                <div>
-                  <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700 mb-2">
-                    {t('login.confirmPasswordLabel')}
-                  </label>
-                  <input
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    type="password"
-                    autoComplete="new-password"
-                    required={isRegister}
-                    className="w-full px-3 py-2.5 bg-white rounded-[10px] border border-slate-300 focus:ring-2 focus:ring-violet-500 transition-all text-slate-900 placeholder-slate-400"
-                    placeholder="••••••••"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                  />
+                <div className="p6-auth__switch">
+                  <span>{isRegister ? t('login.hasAccount') : t('login.noAccount')}{' '}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRegister(!isRegister);
+                      setError('');
+                      setEmailNotVerifiedEmail('');
+                    }}
+                    className="p6-link"
+                    style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+                  >
+                    {isRegister ? t('login.signIn') : t('login.signUp')}
+                  </button>
                 </div>
-                <label className="flex items-center mt-4 mb-2 select-none">
-                  <input
-                    type="checkbox"
-                    name="agree"
-                    checked={formData.agree}
-                    onChange={handleChange}
-                    className="h-4 w-4 text-violet-600 border-slate-300 rounded focus:ring-violet-500"
-                    required={isRegister}
-                  />
-                  <span className="ml-2 text-xs text-slate-600">
-                    {t('login.agreePrefix')}{' '}
-                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{t('login.agreeTerms')}</a>,{' '}
-                    <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t('login.agreePrivacy')}</a>{' '}
-                    {t('login.agreeAnd')}{' '}
-                    <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline">{t('login.agreeRefund')}</a>
-                  </span>
-                </label>
               </>
             )}
-
-            <button
-              type="submit"
-              disabled={loading || (isRegister && !formData.agree)}
-              className="w-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-semibold py-2.5 px-4 rounded-[10px] hover:from-violet-700 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_6px_18px_rgba(109,40,217,0.22)]"
-            >
-              {loading
-                ? t('login.pleaseWait')
-                : isRegister
-                ? t('login.createAccount')
-                : t('login.signIn')}
-            </button>
-          </form>
-          )}
-
-          {/* Divider - hide when showing check email or forgot password */}
-          {!showCheckEmail && !showForgotPassword && (
-          <>
-          <div className="mt-6 mb-6 flex items-center">
-            <div className="flex-1 border-t border-slate-200"></div>
-            <span className="px-4 text-sm text-slate-500">{t('login.or')}</span>
-            <div className="flex-1 border-t border-slate-200"></div>
           </div>
-
-          {/* Google Sign In Button - показується якщо налаштовано або під час завантаження */}
-          {(resolvedGoogleClientId || !publicConfigFetched) && (
-            <button
-              onClick={handleGoogleButtonClick}
-              disabled={googleLoading || !resolvedGoogleClientId}
-              className="w-full flex items-center justify-center space-x-3 bg-white border border-slate-300 text-slate-700 font-semibold py-2.5 px-4 rounded-[10px] hover:bg-slate-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                />
-              </svg>
-              <span>
-                {googleLoading 
-                  ? t('login.signingIn') 
-                  : !resolvedGoogleClientId && !publicConfigFetched
-                  ? t('common.loading')
-                  : !resolvedGoogleClientId
-                  ? t('login.googleNotConfigured')
-                  : t('login.continueWithGoogle')}
-              </span>
-            </button>
-          )}
-
-          <div className="mt-6 text-center">
-            <span className="text-sm text-slate-500">
-              {isRegister ? t('login.hasAccount') : t('login.noAccount')}{' '}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setIsRegister(!isRegister);
-                setError('');
-                setEmailNotVerifiedEmail('');
-              }}
-              className="text-sm text-violet-600 hover:text-violet-700 font-medium"
-            >
-              {isRegister ? t('login.signIn') : t('login.signUp')}
-            </button>
-          </div>
-          </>
-          )}
-        </div>
-        </div>
         </section>
       </div>
     </div>

@@ -2,10 +2,14 @@ import { Link } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext.jsx';
 
 /**
+ * Logo — uses the real brand files.
+ *  - logo-light.png   → dark wordmark (for light backgrounds)
+ *  - logo-on-dark.png → white wordmark (for dark backgrounds)
+ *
  * variant:
- * - light-bg — світлий фон (wordmark на фіолетовій плашці)
- * - dark-bg — темний фон (прозорий wordmark)
- * - auto — за поточною темою
+ *  - light-bg — force light-background logo
+ *  - dark-bg  — force dark-background logo
+ *  - auto     — follow the current theme
  */
 export default function Logo({ size = 'md', variant = 'auto', className = '', linkTo = null }) {
   const { theme } = useTheme();
@@ -19,19 +23,14 @@ export default function Logo({ size = 'md', variant = 'auto', className = '', li
 
   const imgClass = `${sizeClasses[size]} w-auto object-contain object-left flex-shrink-0`;
 
-  const wordmark = (
-    <img src="/logo-on-dark.png" alt="lehko space" className={imgClass} />
-  );
+  const useDark =
+    variant === 'dark-bg' || (variant === 'auto' && theme === 'dark');
 
-  const useBrandPlate =
-    variant === 'light-bg' || (variant === 'auto' && theme === 'light');
-
-  const logoVisual = useBrandPlate ? (
-    <div className="inline-flex items-center rounded-xl bg-gradient-to-br from-violet-600 via-violet-500 to-indigo-600 px-3 py-2 shadow-md shadow-violet-500/25">
-      {wordmark}
-    </div>
-  ) : (
-    wordmark
+  const logoVisual = (
+    <span className="inline-flex items-center">
+      <img src="/logo-light.png" alt="Lehko" className={`${imgClass} ${useDark ? 'hidden' : ''}`} />
+      <img src="/logo-on-dark.png" alt="Lehko" className={`${imgClass} ${useDark ? '' : 'hidden'}`} />
+    </span>
   );
 
   const logoContent = (

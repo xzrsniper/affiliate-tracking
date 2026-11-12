@@ -40,7 +40,9 @@ import {
   PlusCircle,
   Share2,
   Mail,
-  Link as LinkIcon
+  Link as LinkIcon,
+  Lightbulb,
+  Trophy
 } from 'lucide-react';
 
 const EMPTY_NEW_LINK = {
@@ -1419,7 +1421,7 @@ export default function Dashboard() {
 
           <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-800">
-              <strong>💡</strong> {t('dashboard.tip')}
+              <Lightbulb className="w-4 h-4 inline text-blue-600" /> <strong>{t('dashboard.tip')}</strong>
             </p>
           </div>
           
@@ -2194,7 +2196,7 @@ export default function Dashboard() {
                           <tr key={v.id} className={`border-t border-slate-100 ${isWinner ? 'bg-violet-50/60' : ''}`}>
                             <td className="px-3 py-2 font-semibold">
                               {v.label}
-                              {isWinner && <span className="ml-2 text-xs text-violet-600">🏆</span>}
+                              {isWinner && <Trophy className="w-3.5 h-3.5 inline ml-2 text-violet-600" />}
                             </td>
                             <td className="px-3 py-2 max-w-[220px] truncate text-slate-500" title={v.destination_url}>{v.destination_url}</td>
                             <td className="px-3 py-2 text-right">{v.clicks}</td>
@@ -2489,7 +2491,7 @@ export default function Dashboard() {
                               </span>
                               {isWinner && (
                                 <span className="text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-100 dark:bg-violet-900/40 px-2 py-0.5 rounded-full">
-                                  🏆 {t('dashboard.winnerBadge')}
+                                  <Trophy className="w-3 h-3 inline" /> {t('dashboard.winnerBadge')}
                                 </span>
                               )}
                               {inactive && (

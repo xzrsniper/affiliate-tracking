@@ -39,7 +39,9 @@
     "db:add-split-test": "node scripts/add-link-split-test.js",
     "create-admin": "node scripts/create-admin.js",
     "check-admin": "node scripts/check-admin.js",
-    "diagnose-admin": "node scripts/diagnose-admin.js"
+    "diagnose-admin": "node scripts/diagnose-admin.js",
+    "seo:check": "node scripts/seo-check.mjs",
+    "seo:smoke": "node scripts/seo-smoke.mjs"
   },
   "keywords": [
     "affiliate",

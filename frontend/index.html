@@ -15,9 +15,26 @@
     <!-- Apple Touch Icon -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="LehkoTrack — платформа трекінгу affiliate-посилань: кліки, конверсії та аналітика доходу для маркетологів." />
-    <!-- Canonical is set per-route (server SEO shell + client). Do not hardcode homepage here. -->
+    <meta name="theme-color" content="#3500cd" />
+    <meta name="description" content="Lehko — платформа трекінгу affiliate-посилань: кліки, конверсії та аналітика доходу для маркетологів." />
+    <!-- Canonical is set per-route by the server SEO shell. This default is only a fallback. -->
     <link rel="canonical" href="https://lehko.space/" data-default-canonical="true" />
+    <!-- Open Graph defaults (server SEO shell overrides per route) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Lehko" />
+    <meta property="og:locale" content="uk_UA" />
+    <meta property="og:title" content="Lehko — бачите кліки, бачите прибуток" />
+    <meta property="og:description" content="Lehko перетворює хаотичний трафік на зрозумілі гроші: клік → конверсія → дохід в одному інструменті." />
+    <meta property="og:url" content="https://lehko.space/" />
+    <meta property="og:image" content="https://lehko.space/logo.png" />
+    <!-- Twitter / X defaults -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lehko — бачите кліки, бачите прибуток" />
+    <meta name="twitter:description" content="Lehko перетворює хаотичний трафік на зрозумілі гроші: клік → конверсія → дохід в одному інструменті." />
+    <meta name="twitter:image" content="https://lehko.space/logo.png" />
+    <!-- Fonts: preconnect to reduce LCP latency -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Minimal shell styles until async CSS applies (avoids long white flash when CSS is deferred) -->
     <style>
       html, body { margin: 0; background-color: #f6f8fc; color: #0f172a; }
@@ -29,22 +46,6 @@
     <title>LehkoTrack</title>
     <!-- Google Sign-In Script -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <!-- Tracker Configuration - тимчасово вимкнено для діагностики -->
-    <!--
-    <script>
-      // Визначаємо BASE_URL для tracker.js
-      const API_BASE = window.location.hostname === 'localhost' 
-        ? 'http://localhost:3000' 
-        : window.location.origin.replace(/:\d+$/, ':3000');
-      
-      window.TRACKER_CONFIG = {
-        BASE_URL: API_BASE + '/api/track',
-        CONVERSION_KEYWORDS: ['success', 'order', 'thank-you', 'thankyou', 'complete', 'purchase', 'confirmation'],
-        DEBUG: false
-      };
-    </script>
-    <script src="http://localhost:3000/tracker.js" async defer onerror="console.warn('Tracker script failed to load')"></script>
-    -->
   </head>
   <body>
     <!-- Google Tag Manager (noscript) -->

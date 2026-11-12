@@ -3,6 +3,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../config/api.js';
 import SiteEditableText from '../components/SiteEditableText.jsx';
+import { applyClientSeo } from '../utils/seo.js';
+import { webPageSchema, breadcrumbSchema } from '../utils/structuredData.js';
 
 export default function Terms() {
   const { i18n } = useTranslation();
@@ -36,9 +38,18 @@ export default function Terms() {
   useEffect(() => {
     const seoTitle = contentText('seo', 'title', isUk ? 'Угода користувача' : 'User Agreement');
     const seoDescription = contentText('seo', 'description', isUk ? 'Умови використання сервісу LehkoTrack.' : 'Terms of using the LehkoTrack service.');
-    document.title = seoTitle;
-    const metaDescription = document.querySelector('meta[name="description"]');
-    if (metaDescription) metaDescription.setAttribute('content', seoDescription);
+    applyClientSeo({
+      title: seoTitle,
+      description: seoDescription,
+      pathName: '/terms',
+      jsonLd: [
+        webPageSchema({ name: seoTitle, description: seoDescription, path: '/terms' }),
+        breadcrumbSchema([
+          { name: 'Lehko', path: '/' },
+          { name: seoTitle, path: '/terms' }
+        ])
+      ]
+    });
   }, [pageContent, isUk]);
 
   return (
@@ -61,6 +72,10 @@ export default function Terms() {
           as="span"
         />
       }
+      breadcrumbs={[
+        { name: isUk ? 'Головна' : 'Home', to: '/' },
+        { name: isUk ? 'Угода користувача' : 'User Agreement' }
+      ]}
     >
       {isUk ? (
         <>

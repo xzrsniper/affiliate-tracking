@@ -3,6 +3,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../config/api.js';
 import SiteEditableText from '../components/SiteEditableText.jsx';
+import { applyClientSeo } from '../utils/seo.js';
+import { webPageSchema, breadcrumbSchema } from '../utils/structuredData.js';
 
 export default function Refund() {
   const { i18n } = useTranslation();
@@ -36,9 +38,18 @@ export default function Refund() {
   useEffect(() => {
     const seoTitle = contentText('seo', 'title', isUk ? 'Політика повернення коштів (Refund Policy)' : 'Refund Policy');
     const seoDescription = contentText('seo', 'description', isUk ? 'Умови повернення коштів для сервісу LehkoTrack.' : 'Refund terms for the LehkoTrack service.');
-    document.title = seoTitle;
-    const metaDescription = document.querySelector('meta[name="description"]');
-    if (metaDescription) metaDescription.setAttribute('content', seoDescription);
+    applyClientSeo({
+      title: seoTitle,
+      description: seoDescription,
+      pathName: '/refund',
+      jsonLd: [
+        webPageSchema({ name: seoTitle, description: seoDescription, path: '/refund' }),
+        breadcrumbSchema([
+          { name: 'Lehko', path: '/' },
+          { name: seoTitle, path: '/refund' }
+        ])
+      ]
+    });
   }, [pageContent, isUk]);
 
   return (
@@ -61,6 +72,10 @@ export default function Refund() {
           as="span"
         />
       }
+      breadcrumbs={[
+        { name: isUk ? 'Головна' : 'Home', to: '/' },
+        { name: isUk ? 'Політика повернення коштів' : 'Refund Policy' }
+      ]}
     >
       {isUk ? (
         <>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import api from '../config/api.js';
+import PublicLayout from '../components/PublicLayout.jsx';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell,
 } from 'recharts';
@@ -395,24 +396,35 @@ export default function PublicReport() {
         : error)
       : error);
 
-  if (loading) return <div className="min-h-screen bg-slate-50 p-8 text-slate-600">{t.loading}</div>;
+  if (loading) {
+    return (
+      <PublicLayout hideFooter>
+        <div className="p6-simple">
+          <p className="p6-page__muted">{t.loading}</p>
+        </div>
+      </PublicLayout>
+    );
+  }
   if (error) {
     return (
-      <div className="min-h-screen bg-slate-50 p-8">
-        <div className="max-w-lg mx-auto space-y-4">
-          <div className="flex justify-end">
-            <LangToggle lang={lang} onChange={handleLangChange} />
+      <PublicLayout hideFooter>
+        <div className="p6-simple">
+          <div className="p6-simple__card">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+              <LangToggle lang={lang} onChange={handleLangChange} />
+            </div>
+            <p className="p6-page__error">{displayError}</p>
           </div>
-          <p className="text-red-600">{displayError}</p>
         </div>
-      </div>
+      </PublicLayout>
     );
   }
 
   const items = report?.items || [];
 
   return (
-    <div className="min-h-screen bg-slate-50 p-6 md:p-10">
+    <PublicLayout hideFooter>
+    <div className="p6-report">
       <div className="max-w-6xl mx-auto space-y-5">
 
         {/* Header */}
@@ -777,5 +789,6 @@ export default function PublicReport() {
 
       </div>
     </div>
+    </PublicLayout>
   );
 }

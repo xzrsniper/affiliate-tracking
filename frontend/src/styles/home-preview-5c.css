@@ -1,0 +1,147 @@
+/* ============================================================================
+   CONCEPT C — ATTRIBUTION EXPERIENCE
+   Visual journey through attribution. Purple as signal. Motion tells the story.
+   ========================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+.h5c {
+  --h5c-bg: #0B0A14;
+  --h5c-surface: #13111F;
+  --h5c-ink: #F0EEE8;
+  --h5c-ink-2: #9A97B0;
+  --h5c-ink-3: #6B6880;
+  --h5c-line: #1E1C2C;
+  --h5c-line-2: #2A283C;
+  --h5c-purple: #7B6FEF;
+  --h5c-purple-2: #9A90FF;
+  --h5c-purple-glow: rgba(123, 111, 239, 0.35);
+  --h5c-font-display: 'Bricolage Grotesque', 'Archivo', system-ui, sans-serif;
+  --h5c-font: 'Archivo', system-ui, sans-serif;
+  --h5c-mono: 'JetBrains Mono', ui-monospace, monospace;
+  background: var(--h5c-bg);
+  color: var(--h5c-ink);
+  font-family: var(--h5c-font);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+.h5c *, .h5c *::before, .h5c *::after { box-sizing: border-box; }
+.h5c h1, .h5c p { margin: 0; }
+.h5c a { color: inherit; text-decoration: none; }
+
+/* Nav */
+.h5c-nav { position: sticky; top: 0; z-index: 60; background: rgba(11, 10, 20, 0.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--h5c-line); }
+.h5c-nav__inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+@media (min-width: 640px) { .h5c-nav__inner { padding: 0 32px; } }
+.h5c-nav__brand { display: inline-flex; align-items: center; gap: 10px; }
+.h5c-nav__mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 4px; background: var(--h5c-purple); color: #fff; }
+.h5c-nav__name { font-family: var(--h5c-font-display); font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; }
+.h5c-nav__links { display: none; align-items: center; gap: 4px; }
+.h5c-nav__link { padding: 8px 12px; font-size: 0.875rem; font-weight: 500; color: var(--h5c-ink-2); transition: color 0.16s; }
+.h5c-nav__link:hover { color: var(--h5c-ink); }
+.h5c-nav__actions { display: flex; align-items: center; gap: 6px; }
+.h5c-lang { height: 36px; padding: 0 10px; border: none; border-radius: 4px; background: transparent; color: var(--h5c-ink-2); font-family: var(--h5c-mono); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; cursor: pointer; }
+.h5c-lang:hover { color: var(--h5c-ink); }
+.h5c-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: none; border-radius: 4px; background: transparent; color: var(--h5c-ink-2); cursor: pointer; }
+.h5c-icon:hover { color: var(--h5c-ink); }
+.h5c-nav__signin { display: none; }
+.h5c-nav__cta { display: none; }
+.h5c-nav__menu { display: inline-flex; }
+@media (min-width: 640px) { .h5c-nav__cta { display: inline-flex; } }
+@media (min-width: 960px) { .h5c-nav__links { display: flex; } .h5c-nav__signin { display: inline-flex; } .h5c-nav__menu { display: none; } }
+
+/* Buttons */
+.h5c-btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 46px; padding: 0 22px; border: 1px solid transparent; border-radius: 4px; font-family: var(--h5c-font); font-size: 0.9375rem; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; transition: all 0.18s ease; }
+.h5c-btn:active { transform: translateY(1px); }
+.h5c .h5c-btn--primary { background: var(--h5c-purple); color: #fff; }
+.h5c .h5c-btn--primary:hover { background: var(--h5c-purple-2); }
+.h5c .h5c-btn--ghost { background: transparent; color: var(--h5c-ink); border-color: rgba(255,255,255,0.18); }
+.h5c .h5c-btn--ghost:hover { border-color: rgba(255,255,255,0.4); }
+.h5c-btn--lg { height: 54px; padding: 0 28px; font-size: 1rem; }
+.h5c-btn--sm { height: 38px; padding: 0 15px; font-size: 0.875rem; }
+
+/* Hero */
+.h5c-hero { padding: 56px 0 72px; }
+@media (min-width: 768px) { .h5c-hero { padding: 72px 0 96px; } }
+@media (min-width: 1024px) { .h5c-hero { padding: 88px 0 120px; } }
+.h5c-hero__wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+@media (min-width: 640px) { .h5c-hero__wrap { padding: 0 32px; } }
+
+.h5c-hero__eyebrow { display: inline-flex; align-items: center; gap: 10px; font-family: var(--h5c-mono); font-size: 0.68rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--h5c-purple); margin-bottom: 28px; }
+.h5c-hero__eyebrow::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--h5c-purple); }
+
+.h5c-hero__title { font-family: var(--h5c-font-display); font-size: clamp(2.4rem, 6vw, 4.5rem); line-height: 0.94; font-weight: 800; letter-spacing: -0.045em; max-width: 16ch; }
+.h5c-hero__title em { font-style: normal; color: var(--h5c-purple); }
+.h5c-hero__title .h5c-muted { color: var(--h5c-ink-3); }
+
+.h5c-hero__sub { margin-top: 24px; font-size: clamp(1rem, 1.3vw, 1.15rem); line-height: 1.6; color: var(--h5c-ink-2); max-width: 48ch; }
+.h5c-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+.h5c-hero__scene { margin-top: 56px; }
+@media (min-width: 768px) { .h5c-hero__scene { margin-top: 72px; } }
+
+/* ── Attribution Flow ───────────────────────────────────────────────────── */
+.h5c-flow { border: 1px solid var(--h5c-line-2); border-radius: 14px; background: var(--h5c-surface); overflow: hidden; }
+.h5c-flow__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--h5c-line); }
+.h5c-flow__title { font-family: var(--h5c-mono); font-size: 0.64rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--h5c-ink); }
+.h5c-flow__tag { font-family: var(--h5c-mono); font-size: 0.56rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--h5c-ink-3); display: inline-flex; align-items: center; gap: 6px; }
+.h5c-flow__tag::before { content: ''; width: 4px; height: 4px; border-radius: 50%; background: var(--h5c-line-2); }
+
+.h5c-flow__body { display: grid; grid-template-columns: 1fr; gap: 0; padding: 24px 20px; align-items: center; }
+@media (min-width: 768px) { .h5c-flow__body { grid-template-columns: 1.2fr 24px 0.8fr 24px 0.8fr 24px 1fr; padding: 32px 24px; } }
+
+.h5c-flow__stage { padding: 10px 0; }
+.h5c-flow__stage--metric, .h5c-flow__stage--rev { opacity: 0.25; transition: opacity 0.5s ease; }
+.h5c-flow__stage--metric.is-on, .h5c-flow__stage--rev.is-on { opacity: 1; }
+.h5c-flow__stage--rev { position: relative; }
+.h5c-flow__stage-label { font-family: var(--h5c-mono); font-size: 0.54rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--h5c-ink-3); margin-bottom: 12px; }
+
+.h5c-flow__sources { display: flex; flex-direction: column; gap: 10px; }
+.h5c-flow__src { display: grid; grid-template-columns: 7px 1fr 1.2fr auto; gap: 10px; align-items: center; }
+.h5c-flow__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--h5c-line-2); transition: background-color 0.4s; }
+.h5c-flow.is-active .h5c-flow__dot { background: var(--h5c-purple); }
+.h5c-flow__name { font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.h5c-flow__bar { height: 3px; border-radius: 2px; background: var(--h5c-line); overflow: hidden; }
+.h5c-flow__bar i { display: block; height: 100%; width: var(--w, 0%); background: var(--h5c-purple); transform: scaleX(0); transform-origin: left; transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.h5c-flow.is-active .h5c-flow__bar i { transform: scaleX(1); }
+.h5c-flow__val { font-family: var(--h5c-mono); font-size: 0.72rem; color: var(--h5c-ink-2); }
+
+.h5c-flow__conn { display: flex; justify-content: center; padding: 4px 0; }
+.h5c-flow__conn svg { width: 20px; height: 40px; }
+@media (min-width: 768px) { .h5c-flow__conn svg { width: 24px; height: 60px; } }
+.h5c-flow__conn-line { fill: none; stroke: var(--h5c-line-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: stroke 0.5s; }
+.h5c-flow__conn.is-on .h5c-flow__conn-line { stroke: var(--h5c-purple); }
+
+.h5c-flow__metric { font-family: var(--h5c-font-display); font-size: clamp(1.5rem, 3vw, 2.25rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.h5c-flow__metric--purple { color: var(--h5c-purple); font-size: clamp(2rem, 4.5vw, 3.25rem); }
+.h5c-flow__metric-meta { margin-top: 4px; font-family: var(--h5c-mono); font-size: 0.6rem; color: var(--h5c-ink-3); }
+.h5c-flow__rev-glow { position: absolute; inset: -30% -20%; background: radial-gradient(50% 50% at 40% 50%, var(--h5c-purple-glow), transparent 70%); pointer-events: none; opacity: 0; transition: opacity 0.8s; }
+.h5c-flow__stage--rev.is-on .h5c-flow__rev-glow { opacity: 1; }
+
+/* Label bar */
+.h5c-label { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-top: 1px solid var(--h5c-line); font-family: var(--h5c-mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--h5c-ink-3); }
+.h5c-label a { transition: color 0.16s; }
+.h5c-label a:hover { color: var(--h5c-purple); }
+
+/* Motion */
+@keyframes h5c-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.h5c-rise { animation: h5c-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.h5c-rise--2 { animation-delay: 0.12s; }
+.h5c-rise--3 { animation-delay: 0.24s; }
+.h5c-rise--4 { animation-delay: 0.36s; }
+
+/* Responsive */
+@media (max-width: 560px) {
+  .h5c-hero { padding: 40px 0 56px; }
+  .h5c-hero__actions { flex-direction: column; }
+  .h5c-hero__actions .h5c-btn { width: 100%; justify-content: center; }
+  .h5c-flow__body { padding: 20px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h5c *, .h5c *::before, .h5c *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  .h5c-flow__bar i { transform: scaleX(1) !important; }
+  .h5c-flow__stage--metric, .h5c-flow__stage--rev { opacity: 1 !important; }
+  .h5c-flow__dot { background: var(--h5c-purple) !important; }
+  .h5c-flow__conn-line { stroke: var(--h5c-purple) !important; }
+}

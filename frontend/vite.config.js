@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { realpathSync } from 'node:fs'
 
 /** Non-blocking load for hashed /assets/*.css (Lighthouse «render-blocking resources»). */
 function deferBundledCss() {
@@ -19,6 +20,14 @@ function deferBundledCss() {
 }
 
 export default defineConfig({
+  // Use the canonical (native realpath) path as root so Vite's internal
+  // root-stripping for HTML proxy modules is case-consistent on Windows.
+  // Vite resolves module ids through `fs.realpathSync.native` (which returns the
+  // canonical drive-letter case, e.g. "D:/..."), while the default root comes from
+  // `process.cwd()` (which may be "d:/..."). That case mismatch makes
+  // `vite:html-inline-proxy` fail with "No matching HTML proxy module found"
+  // whenever index.html contains an inline <style> (critical shell styles).
+  root: (realpathSync.native || realpathSync)(process.cwd()),
   plugins: [react(), deferBundledCss()],
   server: {
     port: 5173,
