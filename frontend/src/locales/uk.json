@@ -655,7 +655,9 @@
       "invalid_state": "Сесія підключення застаріла. Спробуйте ще раз.",
       "meta_not_configured": "Інтеграцію з Meta ще не налаштовано на сервері.",
       "callback_error": "Не вдалося завершити підключення. Спробуйте ще раз."
-    }
+    },
+    "igAdvancedAccess": "Instagram-переписки поки недоступні: доки додаток Meta в режимі розробки, Instagram віддає лише діалоги з людьми, які мають роль у додатку. Вони з'являться автоматично після того, як Meta схвалить розширений доступ (Advanced Access) до instagram_manage_messages через App Review. Чати Facebook працюють як зазвичай.",
+    "igAdvancedAccessShort": "Очікує Advanced Access від Meta"
   },
   "utmBuilder": {
     "title": "UTM Builder",

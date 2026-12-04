@@ -655,7 +655,9 @@
       "invalid_state": "The connection session expired. Please try again.",
       "meta_not_configured": "Meta integration is not configured on the server yet.",
       "callback_error": "Could not finish connecting. Please try again."
-    }
+    },
+    "igAdvancedAccess": "Instagram conversations aren't available yet: while the Meta app is in development mode, Instagram only returns threads with people who have a role in the app. They will appear automatically once Meta approves Advanced Access to instagram_manage_messages in App Review. Facebook chats work as usual.",
+    "igAdvancedAccessShort": "Waiting for Advanced Access from Meta"
   },
   "utmBuilder": {
     "title": "UTM Builder",
