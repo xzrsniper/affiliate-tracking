@@ -182,6 +182,8 @@ async function upsertAccount(userId, attrs) {
 
 /** Saves every Page (and its linked Instagram account) the person manages. */
 export async function connectAccountsFromUserToken(userId, userToken) {
+  const me = await graph('/me', { token: userToken, params: { fields: 'id' } }).catch(() => null);
+  const fbUserId = me?.id ? String(me.id) : null;
   const pages = await fetchManagedPages(userToken);
   const accounts = [];
   for (const page of pages) {
@@ -191,6 +193,7 @@ export async function connectAccountsFromUserToken(userId, userToken) {
       platform: 'facebook',
       external_id: page.id,
       page_id: page.id,
+      fb_user_id: fbUserId,
       name: page.name || null,
       username: null,
       picture_url: page.picture?.data?.url || null,
@@ -202,6 +205,7 @@ export async function connectAccountsFromUserToken(userId, userToken) {
         platform: 'instagram',
         external_id: ig.id,
         page_id: page.id,
+        fb_user_id: fbUserId,
         name: ig.name || ig.username || page.name || null,
         username: ig.username || null,
         picture_url: ig.profile_picture_url || null,
@@ -210,6 +214,43 @@ export async function connectAccountsFromUserToken(userId, userToken) {
     }
   }
   return accounts;
+}
+
+/** Removes an account together with all its stored conversations and messages. */
+export async function purgeChatAccount(account) {
+  const convoIds = (await ChatConversation.findAll({ where: { account_id: account.id }, attributes: ['id'], raw: true })).map((c) => c.id);
+  if (convoIds.length) await ChatMessage.destroy({ where: { conversation_id: convoIds } });
+  await ChatConversation.destroy({ where: { account_id: account.id } });
+  await account.destroy();
+}
+
+function base64UrlDecode(input) {
+  return Buffer.from(String(input).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+}
+
+/**
+ * Verifies a Meta `signed_request` (deauthorize / data deletion callbacks)
+ * and returns its payload, or null when the signature does not match.
+ */
+export function parseSignedRequest(signedRequest) {
+  const { appSecret } = getMetaConfig();
+  if (!appSecret || typeof signedRequest !== 'string') return null;
+  const [encodedSig, encodedPayload] = signedRequest.split('.', 2);
+  if (!encodedSig || !encodedPayload) return null;
+  const expected = crypto.createHmac('sha256', appSecret).update(encodedPayload).digest();
+  const actual = base64UrlDecode(encodedSig);
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
+  try {
+    const payload = JSON.parse(base64UrlDecode(encodedPayload).toString('utf8'));
+    return payload?.algorithm && String(payload.algorithm).toUpperCase() !== 'HMAC-SHA256' ? null : payload;
+  } catch {
+    return null;
+  }
+}
+
+export function deletionConfirmationCode(fbUserId, issuedAt) {
+  const { appSecret } = getMetaConfig();
+  return crypto.createHmac('sha256', appSecret || 'lehko').update(`delete:${fbUserId}:${issuedAt}`).digest('hex').slice(0, 16);
 }
 
 export function accountToken(account) {

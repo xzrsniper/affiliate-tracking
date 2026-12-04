@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { testConnection } from './config/database.js';
+import sequelize, { testConnection } from './config/database.js';
 import './models/index.js'; // Import models to register associations
 
 const __filename = fileURLToPath(import.meta.url);
@@ -24,7 +24,7 @@ import googleSheetsRoutes from './routes/googleSheets.js';
 import reportRoutes from './routes/reports.js';
 import chatRoutes from './routes/chats.js';
 import { BlogPost, PageContent, User, ChatAccount, ChatConversation, ChatMessage } from './models/index.js';
-import { Op, fn, col } from 'sequelize';
+import { Op, fn, col, DataTypes } from 'sequelize';
 import { applySeoToHtml, loadSpaIndexHtml } from './utils/seoShell.js';
 import {
   organizationSchema,
@@ -398,6 +398,7 @@ if (process.env.NODE_ENV === 'production') {
     '/terms',
     '/privacy',
     '/refund',
+    '/data-deletion',
     '/home-new',
     '/login',
     '/verify-email',
@@ -677,6 +678,11 @@ const startServer = async () => {
         console.warn('⚠️  Could not encrypt stored OAuth tokens:', migrateError.message);
       }
       try {
+        const queryInterface = sequelize.getQueryInterface();
+        const chatAccountColumns = await queryInterface.describeTable('chat_accounts').catch(() => null);
+        if (chatAccountColumns && !chatAccountColumns.fb_user_id) {
+          await queryInterface.addColumn('chat_accounts', 'fb_user_id', { type: DataTypes.STRING(64), allowNull: true });
+        }
         await ChatAccount.sync();
         await ChatConversation.sync();
         await ChatMessage.sync();
