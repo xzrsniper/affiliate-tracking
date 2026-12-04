@@ -10,6 +10,9 @@ import LinkClick from './LinkClick.js';
 import BlogPost from './BlogPost.js';
 import BlogPostUniqueView from './BlogPostUniqueView.js';
 import LinkVariant from './LinkVariant.js';
+import ChatAccount from './ChatAccount.js';
+import ChatConversation from './ChatConversation.js';
+import ChatMessage from './ChatMessage.js';
 
 // Define Associations
 
@@ -67,6 +70,13 @@ Website.belongsTo(User, {
   as: 'user'
 });
 
+User.hasMany(ChatAccount, { foreignKey: 'user_id', as: 'chatAccounts', onDelete: 'CASCADE' });
+ChatAccount.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+ChatAccount.hasMany(ChatConversation, { foreignKey: 'account_id', as: 'conversations', onDelete: 'CASCADE' });
+ChatConversation.belongsTo(ChatAccount, { foreignKey: 'account_id', as: 'account' });
+ChatConversation.hasMany(ChatMessage, { foreignKey: 'conversation_id', as: 'messages', onDelete: 'CASCADE' });
+ChatMessage.belongsTo(ChatConversation, { foreignKey: 'conversation_id', as: 'conversation' });
+
 // Export all models
 export {
   User,
@@ -80,7 +90,10 @@ export {
   LinkClick,
   BlogPost,
   LinkVariant,
-  BlogPostUniqueView
+  BlogPostUniqueView,
+  ChatAccount,
+  ChatConversation,
+  ChatMessage
 };
 
 export default {
@@ -95,5 +108,8 @@ export default {
   LinkClick,
   BlogPost,
   LinkVariant,
-  BlogPostUniqueView
+  BlogPostUniqueView,
+  ChatAccount,
+  ChatConversation,
+  ChatMessage
 };

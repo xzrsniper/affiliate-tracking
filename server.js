@@ -22,7 +22,8 @@ import pageStructureRoutes from './routes/pageStructure.js';
 import blogRoutes from './routes/blog.js';
 import googleSheetsRoutes from './routes/googleSheets.js';
 import reportRoutes from './routes/reports.js';
-import { BlogPost, PageContent, User } from './models/index.js';
+import chatRoutes from './routes/chats.js';
+import { BlogPost, PageContent, User, ChatAccount, ChatConversation, ChatMessage } from './models/index.js';
 import { Op, fn, col } from 'sequelize';
 import { applySeoToHtml, loadSpaIndexHtml } from './utils/seoShell.js';
 import {
@@ -77,7 +78,13 @@ app.use(securityHeaders);
 app.use((req, res, next) => cors(corsOptionsFor(req))(req, res, next));
 app.options('*', (req, res, next) => cors(corsOptionsFor(req))(req, res, next));
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({
+  limit: '1mb',
+  verify: (req, res, buf) => {
+    // Meta webhook signatures are computed over the exact raw body.
+    if ((req.originalUrl || '').startsWith('/api/chats/webhook')) req.rawBody = buf;
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
@@ -265,6 +272,7 @@ app.use('/api/page-structure', pageStructureRoutes);
 app.use('/api/blog', blogRoutes);
 app.use('/api/google-sheets', googleSheetsRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/chats', chatRoutes);
 
 // Сторінка «Код для консолі» — працює на бекенді, не залежить від версії фронту на хостингу
 app.get('/console-code', (req, res) => {
@@ -401,6 +409,7 @@ if (process.env.NODE_ENV === 'production') {
     '/setup',
     '/utm-builder',
     '/link-shortener',
+    '/chats',
     '/console-code',
     '/success',
     '/pixel.js'
@@ -602,6 +611,7 @@ if (process.env.NODE_ENV === 'production') {
     '/setup',
     '/utm-builder',
     '/link-shortener',
+    '/chats',
     '/console-code',
     '/success',
     '/pixel.js'
@@ -665,6 +675,13 @@ const startServer = async () => {
         }
       } catch (migrateError) {
         console.warn('⚠️  Could not encrypt stored OAuth tokens:', migrateError.message);
+      }
+      try {
+        await ChatAccount.sync();
+        await ChatConversation.sync();
+        await ChatMessage.sync();
+      } catch (chatSchemaError) {
+        console.warn('⚠️  Could not ensure chat tables:', chatSchemaError.message);
       }
     }
 
