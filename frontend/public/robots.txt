@@ -21,6 +21,7 @@ Disallow: /setup
 Disallow: /console-code
 Disallow: /utm-builder
 Disallow: /link-shortener
+Disallow: /chats
 Disallow: /report/
 Disallow: /home-new
 Disallow: /home-preview/
