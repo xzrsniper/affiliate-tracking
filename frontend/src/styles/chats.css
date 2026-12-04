@@ -15,6 +15,8 @@
 .chats-notice button { background: none; border: none; color: inherit; cursor: pointer; padding: 2px; display: flex; }
 .chats-notice--good { background: var(--app-good-soft); color: var(--app-good); }
 .chats-notice--bad { background: var(--app-bad-soft); color: var(--app-bad); }
+.chats-notice--info { background: var(--app-warn-soft); color: var(--app-warn); }
+.chats-text-warn { color: var(--app-warn); }
 
 .chats-platform {
   display: inline-flex; align-items: center; justify-content: center;

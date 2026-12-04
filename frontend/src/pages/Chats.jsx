@@ -10,6 +10,7 @@ import {
   Search,
   Send,
   Settings2,
+  Info,
   Trash2,
   TriangleAlert,
   X
@@ -21,6 +22,7 @@ import '../styles/chats.css';
 const CONVERSATIONS_POLL_MS = 10000;
 const MESSAGES_POLL_MS = 5000;
 const AUTO_SYNC_MS = 60000;
+const IG_ADVANCED_ACCESS_ERROR = 'instagram_advanced_access';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function FacebookGlyph(props) {
@@ -127,6 +129,8 @@ function AccountsModal({ accounts, onClose, onToggle, onDisconnect, onConnect, t
                     {account.username ? `@${account.username} · ` : ''}
                     {account.needs_reconnect
                       ? <span className="chats-text-bad">{t('chats.needsReconnect')}</span>
+                      : account.last_error === IG_ADVANCED_ACCESS_ERROR
+                      ? <span className="chats-text-warn">{t('chats.igAdvancedAccessShort')}</span>
                       : account.last_synced_at ? t('chats.lastSynced', { time: formatTime(account.last_synced_at, { short: false }) }) : ''}
                   </div>
                 </div>
@@ -173,6 +177,7 @@ export default function Chats() {
   const [syncing, setSyncing] = useState(false);
   const [showAccounts, setShowAccounts] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [igNoticeHidden, setIgNoticeHidden] = useState(false);
 
   const messagesEndRef = useRef(null);
   const lastMessageIdRef = useRef(null);
@@ -181,6 +186,10 @@ export default function Chats() {
 
   const accountsById = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a])), [accounts]);
   const activeAccounts = useMemo(() => accounts.filter((a) => a.is_active), [accounts]);
+  const igLimited = useMemo(
+    () => activeAccounts.some((a) => a.platform === 'instagram' && a.last_error === IG_ADVANCED_ACCESS_ERROR),
+    [activeAccounts]
+  );
 
   const loadAccounts = useCallback(async () => {
     try {
@@ -463,6 +472,13 @@ export default function Chats() {
     <Layout>
       {topbar}
       {noticeBar}
+      {igLimited && !igNoticeHidden && (
+        <div className="chats-notice chats-notice--info" role="status">
+          <Info />
+          <span>{t('chats.igAdvancedAccess')}</span>
+          <button type="button" onClick={() => setIgNoticeHidden(true)} aria-label="Close"><X /></button>
+        </div>
+      )}
 
       <div className="chats-filters" role="group" aria-label={t('chats.manage')}>
         <button type="button" className={`chats-filter ${filterIds.length === 0 ? 'is-active' : ''}`} onClick={() => setFilterIds([])}>

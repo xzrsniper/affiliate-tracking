@@ -424,7 +424,30 @@ function pickParticipant(account, participants) {
   return list.find((p) => String(p.id) !== String(account.external_id) && String(p.id) !== String(account.page_id)) || null;
 }
 
+export const IG_ADVANCED_ACCESS_ERROR = 'instagram_advanced_access';
+const IG_ADVANCED_ACCESS_RETRY_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Without Advanced Access to instagram_manage_messages, Meta only returns Instagram
+ * threads with people who have a role in the app; on busy inboxes the Conversations
+ * API times out instead (subcode 2534084, or "reduce the amount of data").
+ */
+function isInstagramAccessLimit(account, error) {
+  if (account.platform !== 'instagram') return false;
+  if (error?.subcode === 2534084) return true;
+  if (error instanceof GraphError && (error.code === 1 || error.code === -2)) return true;
+  return error?.name === 'TimeoutError' || /aborted due to timeout/i.test(error?.message || '');
+}
+
 export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
+  if (
+    account.platform === 'instagram' &&
+    account.last_error === IG_ADVANCED_ACCESS_ERROR &&
+    account.updated_at &&
+    Date.now() - new Date(account.updated_at).getTime() < IG_ADVANCED_ACCESS_RETRY_MS
+  ) {
+    return;
+  }
   const token = accountToken(account);
   if (!token) throw new GraphError('Token unavailable', { code: 190 });
   let next = null;
@@ -477,9 +500,30 @@ export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
     } while (next && page < maxPages);
     await account.update({ last_synced_at: new Date(), last_error: null });
   } catch (error) {
+    if (isInstagramAccessLimit(account, error)) {
+      account.changed('updated_at', true);
+      await account.update({ last_error: IG_ADVANCED_ACCESS_ERROR });
+      return;
+    }
     await account.update({ last_error: truncate(isTokenError(error) ? 'token_expired' : error.message, 500) });
     throw error;
   }
+}
+
+const syncsInFlight = new Map();
+
+/** Starts a background sync per account, skipping accounts whose previous sync is still running. */
+export function startBackgroundSync(accounts) {
+  let started = 0;
+  for (const account of accounts) {
+    if (syncsInFlight.has(account.id)) continue;
+    started += 1;
+    const job = syncAccountConversations(account)
+      .catch((error) => console.warn(`[chats] sync account ${account.id} failed:`, error.message))
+      .finally(() => syncsInFlight.delete(account.id));
+    syncsInFlight.set(account.id, job);
+  }
+  return { started, inProgress: accounts.length - started };
 }
 
 export async function syncConversationMessages(account, convo, { limit = 50 } = {}) {

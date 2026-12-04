@@ -22,7 +22,7 @@ import {
   serializeAccount,
   serializeConversation,
   serializeMessage,
-  syncAccountConversations,
+  startBackgroundSync,
   syncConversationMessages,
   verifyWebhookSignature
 } from '../services/metaChats.js';
@@ -142,7 +142,7 @@ router.get('/oauth/callback', async (req, res) => {
     if (!accounts.length) return fail('no_pages');
 
     // Backfill recent conversations in the background; the inbox polls for them.
-    Promise.allSettled(accounts.map((account) => syncAccountConversations(account))).catch(() => {});
+    startBackgroundSync(accounts);
 
     return res.redirect(`${frontendUrl}/chats?connected=${accounts.length}`);
   } catch (error) {
@@ -195,11 +195,8 @@ router.post('/sync', authenticate, async (req, res) => {
   const accountId = parseId(req.body?.account_id);
   if (accountId) where.id = accountId;
   const accounts = await ChatAccount.findAll({ where });
-  const results = await Promise.allSettled(accounts.map((a) => syncAccountConversations(a)));
-  const failed = results
-    .map((r, i) => (r.status === 'rejected' ? { account_id: accounts[i].id, error: isTokenError(r.reason) ? 'token_expired' : 'sync_failed' } : null))
-    .filter(Boolean);
-  res.json({ synced: accounts.length - failed.length, failed });
+  const { started, inProgress } = startBackgroundSync(accounts);
+  res.json({ started, in_progress: inProgress });
 });
 
 // ── Conversations ───────────────────────────────────────────────────────────
