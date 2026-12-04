@@ -22,12 +22,30 @@ import pageStructureRoutes from './routes/pageStructure.js';
 import blogRoutes from './routes/blog.js';
 import googleSheetsRoutes from './routes/googleSheets.js';
 import reportRoutes from './routes/reports.js';
-import { BlogPost, PageContent } from './models/index.js';
+import { BlogPost, PageContent, User } from './models/index.js';
 import { Op, fn, col } from 'sequelize';
+import { applySeoToHtml, loadSpaIndexHtml } from './utils/seoShell.js';
+import {
+  organizationSchema,
+  websiteSchema,
+  softwareApplicationSchema,
+  webPageSchema,
+  articleSchema,
+  faqPageSchema,
+  breadcrumbSchema,
+  offerSchema
+} from './utils/structuredData.js';
+import { FAQ_ITEMS, PAGE_SEO, PRICING_OFFERS } from './utils/seoContent.js';
+import { assertProductionSecrets } from './utils/secrets.js';
+import { encryptExistingGoogleTokens } from './utils/crypto.js';
+import { securityHeaders } from './middleware/securityHeaders.js';
+import { corsOptionsFor } from './middleware/corsPolicy.js';
 
 dotenv.config();
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', true);
 const PORT = process.env.PORT || 3000;
 const SITE_URL = (process.env.SITE_URL || 'https://lehko.space').replace(/\/$/, '');
 
@@ -46,24 +64,22 @@ function escapeXml(value) {
     .replace(/'/g, '&apos;');
 }
 
+function absoluteAssetUrl(maybeRelative) {
+  if (!maybeRelative) return null;
+  const raw = String(maybeRelative).trim();
+  if (!raw) return null;
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return `${SITE_URL}${raw.startsWith('/') ? raw : `/${raw}`}`;
+}
+
 // Middleware
-// CORS: Allow requests from ANY origin (for JS pixel on client domains)
-app.use(cors({
-  origin: '*', // Allow all origins for tracking pixel
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Visitor-ID', 'X-Tracker-Version', 'ngrok-skip-browser-warning'],
-  exposedHeaders: ['X-Tracker-Version'],
-  credentials: false,
-  preflightContinue: false,
-  optionsSuccessStatus: 204
-}));
+app.use(securityHeaders);
+app.use((req, res, next) => cors(corsOptionsFor(req))(req, res, next));
+app.options('*', (req, res, next) => cors(corsOptionsFor(req))(req, res, next));
 
-// Explicitly handle OPTIONS requests for CORS preflight
-app.options('*', cors());
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(cookieParser()); // Enable cookie parsing for conversion tracking
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(cookieParser());
 
 // API responses should be fresh for dashboards; public CMS page JSON can be cached briefly.
 app.use('/api', (req, res, next) => {
@@ -82,20 +98,25 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Trust proxy for accurate IP detection (if behind reverse proxy)
-app.set('trust proxy', true);
-
-// Serve pixel.js — CORS + MIME щоб не було ERR_BLOCKED_BY_ORB при завантаженні з GTM/інших сайтів
-function serveTrackerScript(req, res) {
+// /pixel.js and /tracker.js: tiny bootstrap → always load the real tracker from
+// /api/track/pixel.js (CF BYPASS + no-store). Avoids edge cache keeping a broken
+// full pixel.js build for hours after deploy.
+function serveTrackerBootstrap(req, res) {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cache-Control', 'public, max-age=300');
-  res.sendFile(path.join(__dirname, 'public', 'pixel.js'));
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  // Keep in sync with public/pixel.js header version when bumping the tracker.
+  const PIXEL_BOOTSTRAP_VERSION = '5.7';
+  res.send(
+    `(function(){var c=document.currentScript;var o=(c&&c.src)?new URL(c.src).origin:location.origin;var s=document.createElement('script');s.src=o+'/api/track/pixel.js?v=${PIXEL_BOOTSTRAP_VERSION}';s.async=true;if(c){var d=c.getAttribute('data-site');if(d)s.setAttribute('data-site',d);}document.head.appendChild(s);})();`
+  );
 }
-app.get('/pixel.js', serveTrackerScript);
-app.get('/tracker.js', serveTrackerScript);
+app.get('/pixel.js', serveTrackerBootstrap);
+app.get('/tracker.js', serveTrackerBootstrap);
 
 // Serve static files (for other static files)
 app.use(express.static('public', {
@@ -130,24 +151,29 @@ app.get('/yunit-ekonomika-rozrahunok-prybutku-marketing', (req, res) => {
 app.get('/sitemap.xml', async (req, res, next) => {
   try {
     const urls = [];
-    const pushUrl = (pathName, lastmod, priority) => {
-      urls.push({
+    const pushUrl = (pathName, lastmod, priority, changefreq = 'weekly') => {
+      const entry = {
         loc: `${SITE_URL}${pathName === '/' ? '' : pathName}`,
-        lastmod: toIsoDate(lastmod),
+        changefreq,
         priority: priority.toFixed(1)
-      });
+      };
+      // Only emit <lastmod> when a real content date exists. Never fake it with the
+      // build/deploy date — Google treats that as a false freshness signal.
+      if (lastmod) entry.lastmod = toIsoDate(lastmod);
+      urls.push(entry);
     };
 
     const staticPublicPages = [
-      { path: '/', priority: 1.0 },
-      { path: '/guide', priority: 0.7 },
-      { path: '/blog', priority: 0.8 },
-      { path: '/terms', priority: 0.5 },
-      { path: '/privacy', priority: 0.5 },
-      { path: '/refund', priority: 0.5 }
+      { path: '/', priority: 1.0, changefreq: 'daily' },
+      { path: '/guide', priority: 0.7, changefreq: 'monthly' },
+      { path: '/blog', priority: 0.9, changefreq: 'daily' },
+      { path: '/terms', priority: 0.4, changefreq: 'yearly' },
+      { path: '/privacy', priority: 0.4, changefreq: 'yearly' },
+      { path: '/refund', priority: 0.4, changefreq: 'yearly' }
     ];
 
-    staticPublicPages.forEach((page) => pushUrl(page.path, new Date(), page.priority));
+    // Static pages have no reliable per-page content date → omit <lastmod>.
+    staticPublicPages.forEach((page) => pushUrl(page.path, null, page.priority, page.changefreq));
 
     const pageRows = await PageContent.findAll({
       attributes: ['page', [fn('MAX', col('updated_at')), 'lastmod']],
@@ -159,42 +185,54 @@ app.get('/sitemap.xml', async (req, res, next) => {
       raw: true
     });
 
-    const reservedPages = new Set(['dashboard', 'admin', 'settings', 'setup', 'login', 'register', 'console-code']);
+    const reservedPages = new Set([
+      'dashboard', 'admin', 'settings', 'setup', 'login', 'register',
+      'console-code', 'success', 'report', 'utm-builder', 'link-shortener'
+    ]);
+    // The SPA only serves the known static routes above; any other CMS page name
+    // would render NotFound (404). Whitelist served pages so the sitemap never
+    // advertises a 404 URL.
+    const servedCmsPages = new Set(['home', 'guide', 'blog', 'terms', 'privacy', 'refund']);
     const existingPaths = new Set(staticPublicPages.map((p) => p.path));
 
     for (const row of pageRows) {
       const pageName = String(row.page || '').trim().toLowerCase();
       if (!pageName || reservedPages.has(pageName)) continue;
+      if (!servedCmsPages.has(pageName)) continue;
       const pathName = pageName === 'home' ? '/' : `/${pageName}`;
       if (existingPaths.has(pathName)) continue;
       existingPaths.add(pathName);
-      pushUrl(pathName, row.lastmod, 0.6);
+      pushUrl(pathName, row.lastmod, 0.6, 'weekly');
     }
 
     const blogPosts = await BlogPost.findAll({
       attributes: ['slug', 'updated_at', 'published_at'],
       where: {
-        published_at: { [Op.ne]: null }
+        published_at: { [Op.ne]: null },
+        slug: { [Op.ne]: null }
       },
       order: [['published_at', 'DESC']],
       raw: true
     });
 
     for (const post of blogPosts) {
-      if (!post.slug) continue;
-      pushUrl(`/blog/${post.slug}`, post.updated_at || post.published_at, 0.7);
+      const slug = String(post.slug || '').trim();
+      if (!slug) continue;
+      pushUrl(`/blog/${slug}`, post.updated_at || post.published_at, 0.8, 'weekly');
     }
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((url) => `  <url>
-    <loc>${escapeXml(url.loc)}</loc>
-    <lastmod>${url.lastmod}</lastmod>
+    <loc>${escapeXml(url.loc)}</loc>${url.lastmod ? `\n    <lastmod>${url.lastmod}</lastmod>` : ''}
+    <changefreq>${url.changefreq}</changefreq>
     <priority>${url.priority}</priority>
   </url>`).join('\n')}
 </urlset>`;
 
+    // Keep sitemap fresh so newly published posts appear quickly for crawlers.
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     res.send(xml);
   } catch (error) {
     next(error);
@@ -232,6 +270,7 @@ app.use('/api/reports', reportRoutes);
 app.get('/console-code', (req, res) => {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const base = (req.protocol + '://' + req.get('host')).replace(/\/$/, '');
   res.send(`<!DOCTYPE html>
 <html lang="uk">
@@ -312,10 +351,11 @@ app.get('/console-code', (req, res) => {
 
 // Error handling middleware
 app.use((err, req, res, next) => {
-  console.error('Error:', err);
+  console.error('Error:', err?.message || err);
+  const isDev = process.env.NODE_ENV === 'development';
   res.status(err.status || 500).json({
-    error: err.message || 'Internal server error',
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
+    error: isDev ? (err.message || 'Internal server error') : 'Internal server error',
+    ...(isDev && { stack: err.stack })
   });
 });
 
@@ -329,14 +369,205 @@ if (process.env.NODE_ENV === 'production') {
     res.setHeader('Expires', '0');
   }
 
-  // Головна та index.html — завжди без кешу, щоб браузер підхоплював нові assets
+  function sendSeoShell(res, seo, statusCode = 200) {
+    noCacheHeaders(res);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (statusCode >= 400 || seo?.noindex) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+    const html = applySeoToHtml(loadSpaIndexHtml(frontendPath), {
+      siteUrl: SITE_URL,
+      ...seo
+    });
+    res.status(statusCode).send(html);
+  }
+
+  /** SPA routes that must return 200 (even when robots.txt Disallows them). */
+  const SPA_EXACT_ROUTES = new Set([
+    '/',
+    '/guide',
+    '/blog',
+    '/terms',
+    '/privacy',
+    '/refund',
+    '/home-new',
+    '/login',
+    '/verify-email',
+    '/confirm-password-change',
+    '/reset-password',
+    '/dashboard',
+    '/admin',
+    '/settings',
+    '/setup',
+    '/utm-builder',
+    '/link-shortener',
+    '/console-code',
+    '/success',
+    '/pixel.js'
+  ]);
+
+  const SPA_PREFIX_ROUTES = [
+    '/report/',
+    '/r/',
+    '/track/'
+  ];
+
+  function isKnownSpaRoute(pathname) {
+    const pathName = (pathname || '/').split('?')[0] || '/';
+    if (SPA_EXACT_ROUTES.has(pathName)) return true;
+    // NOTE: /blog/:slug is handled by its own route above; deeper /blog/... paths
+    // must fall through to a real 404 instead of a soft-200.
+    return SPA_PREFIX_ROUTES.some((prefix) => pathName.startsWith(prefix));
+  }
+
+  function sendSpaIndex(res, statusCode = 200, seoExtras = null) {
+    noCacheHeaders(res);
+    if (statusCode >= 400) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    }
+    if (seoExtras) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      const html = applySeoToHtml(loadSpaIndexHtml(frontendPath), {
+        siteUrl: SITE_URL,
+        ...seoExtras
+      });
+      return res.status(statusCode).send(html);
+    }
+    res.status(statusCode).sendFile(path.join(frontendPath, 'index.html'));
+  }
+
+  // ── Homepage SEO shell ────────────────────────────────────────────────────
   app.get('/', (req, res) => {
-    noCacheHeaders(res);
-    res.sendFile(path.join(frontendPath, 'index.html'));
+    const seo = PAGE_SEO['/'];
+    const offers = PRICING_OFFERS.map((o) => offerSchema({
+      price: o.price,
+      priceCurrency: o.priceCurrency,
+      name: o.name,
+      url: `${SITE_URL}/#pricing`
+    })).filter(Boolean);
+
+    sendSeoShell(res, {
+      title: seo.title,
+      description: seo.description,
+      canonicalPath: '/',
+      type: 'website',
+      jsonLd: [
+        organizationSchema(SITE_URL, { logo: '/logo.png' }),
+        websiteSchema(SITE_URL, { description: seo.description }),
+        softwareApplicationSchema(SITE_URL, {
+          description: seo.description,
+          offers: offers.length ? offers : undefined
+        }),
+        faqPageSchema(FAQ_ITEMS)
+      ].filter(Boolean)
+    });
   });
+
   app.get('/index.html', (req, res) => {
-    noCacheHeaders(res);
-    res.sendFile(path.join(frontendPath, 'index.html'));
+    res.redirect(301, '/');
+  });
+
+  // ── Static public pages SEO shell ─────────────────────────────────────────
+  const STATIC_PUBLIC_PAGES = {
+    '/guide': { breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Гайд', path: '/guide' }] },
+    '/terms': { breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Умови використання', path: '/terms' }] },
+    '/privacy': { breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Політика конфіденційності', path: '/privacy' }] },
+    '/refund': { breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Повернення коштів', path: '/refund' }] }
+  };
+
+  Object.entries(STATIC_PUBLIC_PAGES).forEach(([pathName, extra]) => {
+    app.get(pathName, (req, res) => {
+      const seo = PAGE_SEO[pathName];
+      sendSeoShell(res, {
+        title: seo.title,
+        description: seo.description,
+        canonicalPath: pathName,
+        type: 'website',
+        breadcrumbs: extra.breadcrumbs,
+        jsonLd: webPageSchema(SITE_URL, {
+          name: seo.title,
+          description: seo.description,
+          path: pathName
+        })
+      });
+    });
+  });
+
+  // ── Blog index + posts ────────────────────────────────────────────────────
+  // Nginx must proxy /blog to Node for this to take effect.
+  app.get('/blog', async (req, res, next) => {
+    try {
+      const seo = PAGE_SEO['/blog'];
+      sendSeoShell(res, {
+        title: seo.title,
+        description: seo.description,
+        canonicalPath: '/blog',
+        type: 'website',
+        breadcrumbs: [{ name: 'Головна', path: '/' }, { name: 'Блог', path: '/blog' }],
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'Blog',
+          name: 'Блог Lehko',
+          url: `${SITE_URL}/blog`
+        }
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/blog/:slug', async (req, res, next) => {
+    try {
+      const slug = String(req.params.slug || '').trim();
+      if (!slug) return next();
+
+      const post = await BlogPost.findOne({
+        where: {
+          slug,
+          published_at: { [Op.ne]: null }
+        },
+        attributes: ['title', 'slug', 'excerpt', 'featured_image', 'published_at', 'updated_at', 'author_name'],
+        raw: true
+      });
+
+      if (!post) {
+        // Real HTTP 404 — avoids Soft 404 in Search Console while SPA still renders NotFound.
+        return sendSeoShell(res, {
+          title: 'Статтю не знайдено | Lehko',
+          description: 'Запитувану статтю блогу не знайдено.',
+          omitCanonical: true,
+          noindex: true
+        }, 404);
+      }
+
+      const description = (post.excerpt || post.title || '').replace(/\s+/g, ' ').trim();
+      sendSeoShell(res, {
+        title: `${post.title} | Lehko`,
+        description,
+        canonicalPath: `/blog/${post.slug}`,
+        image: post.featured_image,
+        type: 'article',
+        publishedTime: post.published_at,
+        modifiedTime: post.updated_at || post.published_at,
+        author: post.author_name || 'Lehko',
+        breadcrumbs: [
+          { name: 'Головна', path: '/' },
+          { name: 'Блог', path: '/blog' },
+          { name: post.title, path: `/blog/${post.slug}` }
+        ],
+        jsonLd: articleSchema(SITE_URL, {
+          headline: post.title,
+          description,
+          slug: post.slug,
+          image: post.featured_image,
+          publishedTime: post.published_at,
+          modifiedTime: post.updated_at || post.published_at,
+          author: post.author_name
+        })
+      });
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.use(express.static(frontendPath, {
@@ -358,9 +589,56 @@ if (process.env.NODE_ENV === 'production') {
       res.setHeader('Cache-Control', 'public, max-age=604800');
     }
   }));
+
+  // Utility / private routes that must return 200 but never be indexed.
+  const NOINDEX_ROUTES = new Set([
+    '/login',
+    '/verify-email',
+    '/confirm-password-change',
+    '/reset-password',
+    '/dashboard',
+    '/admin',
+    '/settings',
+    '/setup',
+    '/utm-builder',
+    '/link-shortener',
+    '/console-code',
+    '/success',
+    '/pixel.js'
+  ]);
+  const NOINDEX_PREFIXES = ['/report/', '/r/', '/track/', '/home-preview/', '/app-preview/'];
+
+  // SPA fallback: known routes → 200; unknown → real 404 (still serves index.html for client NotFound).
+  // Nginx must proxy HTML fallback to Node (not try_files → index.html) or Soft 404 persists.
   app.get('*', (req, res) => {
-    noCacheHeaders(res);
-    res.sendFile(path.join(frontendPath, 'index.html'));
+    const pathname = req.path || '/';
+
+    if (NOINDEX_ROUTES.has(pathname) || NOINDEX_PREFIXES.some((p) => pathname.startsWith(p))) {
+      return sendSpaIndex(res, 200, {
+        title: 'Lehko',
+        description: '',
+        omitCanonical: true,
+        noindex: true
+      });
+    }
+
+    if (isKnownSpaRoute(pathname)) {
+      // Known route without a dedicated SEO handler → keep it out of the index and
+      // never leak the default homepage canonical.
+      return sendSpaIndex(res, 200, {
+        title: 'Lehko',
+        description: '',
+        omitCanonical: true,
+        noindex: true
+      });
+    }
+
+    return sendSpaIndex(res, 404, {
+      title: 'Сторінку не знайдено | Lehko',
+      description: 'Запитувану сторінку не знайдено.',
+      omitCanonical: true,
+      noindex: true
+    });
   });
 } else {
   // In development, Vite handles frontend
@@ -373,12 +651,21 @@ if (process.env.NODE_ENV === 'production') {
 // Start server
 const startServer = async () => {
   try {
-    // Test database connection
+    assertProductionSecrets();
+
     const connected = await testConnection();
     if (!connected) {
       console.warn('⚠️  Warning: Failed to connect to database. Server will start but database features may not work.');
       console.warn('⚠️  Please ensure MySQL is running and database is configured.');
-      // Do not exit, allow server to start for frontend development
+    } else {
+      try {
+        const encrypted = await encryptExistingGoogleTokens(User);
+        if (encrypted > 0) {
+          console.log(`🔐 Encrypted ${encrypted} Google Sheets refresh token(s) at rest`);
+        }
+      } catch (migrateError) {
+        console.warn('⚠️  Could not encrypt stored OAuth tokens:', migrateError.message);
+      }
     }
 
     app.listen(PORT, () => {
@@ -390,7 +677,9 @@ const startServer = async () => {
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
-    // Still try to start the server even if DB connection fails
+    if (process.env.NODE_ENV === 'production' && /must be set in production/i.test(String(error?.message || ''))) {
+      process.exit(1);
+    }
     app.listen(PORT, () => {
       console.log(`🚀 Server is running on http://localhost:${PORT} (without database)`);
       console.warn('⚠️  Database connection failed - some features may not work');

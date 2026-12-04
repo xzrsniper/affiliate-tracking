@@ -3,22 +3,23 @@ import { useEffect, useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../config/api.js';
 import SiteEditableText from '../components/SiteEditableText.jsx';
-import { cmsOrI18n, normalizeLang } from '../utils/cmsText.js';
+import { applyClientSeo } from '../utils/seo.js';
+import { webPageSchema, breadcrumbSchema } from '../utils/structuredData.js';
 
 export default function Privacy() {
   const { i18n } = useTranslation();
   const isUk = i18n.language === 'uk';
   const [pageContent, setPageContent] = useState({});
-  const lang = normalizeLang(i18n.language);
+  const lang = isUk ? 'uk' : 'en';
 
   const loadPageContent = useCallback(async () => {
     try {
-      const res = await api.get('/api/page-content/privacy', { params: { lang } });
+      const res = await api.get('/api/page-content/privacy');
       if (res.data?.content) setPageContent(res.data.content);
     } catch {
       setPageContent({});
     }
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     loadPageContent();
@@ -32,14 +33,23 @@ export default function Privacy() {
     return () => window.removeEventListener('lehko-page-content-refresh', handler);
   }, [loadPageContent]);
 
-  const contentText = (section, key, fallback) => cmsOrI18n(pageContent?.[section]?.[key]?.content, fallback, lang);
+  const contentText = (section, key, fallback) => pageContent?.[section]?.[key]?.content || fallback;
 
   useEffect(() => {
     const seoTitle = contentText('seo', 'title', isUk ? 'Політика конфіденційності (Privacy Policy)' : 'Privacy Policy');
     const seoDescription = contentText('seo', 'description', isUk ? 'Політика конфіденційності сервісу LehkoTrack.' : 'LehkoTrack privacy policy.');
-    document.title = seoTitle;
-    const metaDescription = document.querySelector('meta[name="description"]');
-    if (metaDescription) metaDescription.setAttribute('content', seoDescription);
+    applyClientSeo({
+      title: seoTitle,
+      description: seoDescription,
+      pathName: '/privacy',
+      jsonLd: [
+        webPageSchema({ name: seoTitle, description: seoDescription, path: '/privacy' }),
+        breadcrumbSchema([
+          { name: 'Lehko', path: '/' },
+          { name: seoTitle, path: '/privacy' }
+        ])
+      ]
+    });
   }, [pageContent, isUk]);
 
   return (
@@ -62,6 +72,10 @@ export default function Privacy() {
           as="span"
         />
       }
+      breadcrumbs={[
+        { name: isUk ? 'Головна' : 'Home', to: '/' },
+        { name: isUk ? 'Політика конфіденційності' : 'Privacy Policy' }
+      ]}
     >
       {isUk ? (
         <>

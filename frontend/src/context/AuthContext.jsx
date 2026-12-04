@@ -12,6 +12,28 @@ export const AuthProvider = ({ children }) => {
     let cancelled = false;
 
     const bootstrap = async () => {
+      // DEV-only preview bypass: ?devpreview=1 → mock super_admin.
+      // Gated on import.meta.env.DEV so it is stripped from production builds.
+      if (
+        import.meta.env.DEV &&
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('devpreview') === '1'
+      ) {
+        const mock = {
+          id: 'dev-preview',
+          email: 'dev-preview@lehko.space',
+          role: 'super_admin',
+          link_limit: 999,
+          affiliate_balance: 4820,
+          affiliate_commission_percent: 12
+        };
+        if (!cancelled) {
+          setUserState(mock);
+          setLoading(false);
+        }
+        return;
+      }
+
       const token = getAuthToken();
       const cached = getUser();
 
@@ -59,6 +81,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    api.post('/api/auth/logout').catch(() => {});
     setAuthToken(null);
     setUser(null);
     setUserState(null);
