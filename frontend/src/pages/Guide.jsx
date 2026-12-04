@@ -115,7 +115,7 @@ export default function Guide() {
 
         <div className="p6-section" style={{ paddingTop: 0 }}>
           {/* Progress */}
-          <section style={{ maxWidth: 900, margin: '0 auto 40px', padding: '22px 26px', borderRadius: 22, background: '#fff', border: '1px solid var(--p6-line)', boxShadow: '0 20px 50px -34px rgba(11,11,31,0.35)' }}>
+          <section style={{ maxWidth: 900, margin: '0 auto 40px', padding: '22px 26px', borderRadius: 22, background: 'var(--p6-surface)', border: '1px solid var(--p6-line)', boxShadow: '0 20px 50px -34px rgba(11,11,31,0.35)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--p6-ink)' }}>{t('guide.setupProgress')}</span>
               <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--p6-accent)' }}>{t('guide.setupProgressValue')}</span>
