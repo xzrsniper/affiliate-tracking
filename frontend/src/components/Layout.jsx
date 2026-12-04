@@ -18,6 +18,7 @@ import {
   Globe,
   FileText,
   MessageCircle,
+  MessagesSquare,
   BookOpen,
   ShieldAlert,
   Menu,
@@ -59,6 +60,7 @@ export default function Layout({ children }) {
     { path: '/setup', icon: Code, label: t('layout.setup') },
     { path: '/utm-builder', icon: Tags, label: t('layout.utmBuilder') },
     { path: '/link-shortener', icon: Scissors, label: t('layout.linkShortener') },
+    { path: '/chats', icon: MessagesSquare, label: t('layout.chats') },
     { path: '/settings', icon: Settings, label: t('layout.settings') }
   ];
 

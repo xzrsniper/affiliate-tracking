@@ -16,6 +16,7 @@ const Success = lazy(() => import('./pages/Success.jsx'));
 const Setup = lazy(() => import('./pages/Setup.jsx'));
 const UtmBuilder = lazy(() => import('./pages/UtmBuilder.jsx'));
 const LinkShortener = lazy(() => import('./pages/LinkShortener.jsx'));
+const Chats = lazy(() => import('./pages/Chats.jsx'));
 const PublicReport = lazy(() => import('./pages/PublicReport.jsx'));
 const Guide = lazy(() => import('./pages/Guide.jsx'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail.jsx'));
@@ -244,6 +245,16 @@ function AppRoutes() {
               <NoIndex>
                 <ProtectedRoute>
                   <LinkShortener />
+                </ProtectedRoute>
+              </NoIndex>
+            }
+          />
+          <Route
+            path="/chats"
+            element={
+              <NoIndex>
+                <ProtectedRoute>
+                  <Chats />
                 </ProtectedRoute>
               </NoIndex>
             }
