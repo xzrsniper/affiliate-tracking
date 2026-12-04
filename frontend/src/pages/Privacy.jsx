@@ -68,7 +68,7 @@ export default function Privacy() {
           page="privacy"
           section="header"
           fieldKey={`updated_${lang}`}
-          value={contentText('header', `updated_${lang}`, isUk ? 'Остання редакція: 12 березня 2026 року' : 'Last updated: March 12, 2026')}
+          value={contentText('header', `updated_${lang}`, isUk ? 'Остання редакція: 4 грудня 2026 року' : 'Last updated: December 4, 2026')}
           as="span"
         />
       }
@@ -125,9 +125,13 @@ export default function Privacy() {
           <h2 className="text-xl font-semibold">7. Безпека</h2>
           <p>7.1. Всі дані передаються через HTTPS з використанням SSL-шифрування.</p>
           <p>7.2. Паролі користувачів зберігаються у хешованому вигляді.</p>
-          <h2 className="text-xl font-semibold">8. Права користувачів</h2>
+          <h2 className="text-xl font-semibold">8. Дані Facebook та Instagram (розділ «Чати»)</h2>
+          <p>8.1. Якщо Користувач підключає свої Facebook-сторінки та професійні акаунти Instagram через Facebook Login, ми отримуємо та зберігаємо: ID, назву та аватар сторінок і акаунтів, токени доступу сторінок (у зашифрованому вигляді), а також переписки з цими сторінками — імена/ID співрозмовників, тексти повідомлень і вкладення.</p>
+          <p>8.2. Ці дані використовуються виключно для показу вхідних повідомлень у панелі Користувача та надсилання відповідей від його імені. Ми не використовуємо їх для реклами, не продаємо і не передаємо третім особам.</p>
+          <p>8.3. Видалення: відключіть акаунт у розділі «Чати» → «Акаунти» або видаліть додаток Lehko у налаштуваннях Facebook («Бізнес-інтеграції») — пов&apos;язані дані буде видалено автоматично. Детальніше: <a href="/data-deletion" className="text-violet-600 underline">lehko.space/data-deletion</a>.</p>
+          <h2 className="text-xl font-semibold">9. Права користувачів</h2>
           <p>Ви маєте право на доступ до своїх даних, їх виправлення або видалення. Для реалізації цих прав пишіть на support@lehko.space.</p>
-          <h2 className="text-xl font-semibold">9. Контакти</h2>
+          <h2 className="text-xl font-semibold">10. Контакти</h2>
           <p>LehkoTrack</p>
           <p>Львів, Україна</p>
           <p>Email: support@lehko.space</p>
@@ -180,12 +184,16 @@ export default function Privacy() {
           <h2 className="text-xl font-semibold">7. Security</h2>
           <p>7.1. All data is transmitted over HTTPS using SSL encryption.</p>
           <p>7.2. User passwords are stored in hashed form.</p>
-          <h2 className="text-xl font-semibold">8. User Rights</h2>
+          <h2 className="text-xl font-semibold">8. Facebook and Instagram data (Chats)</h2>
+          <p>8.1. When a User connects their Facebook Pages and Instagram professional accounts via Facebook Login, we receive and store: the IDs, names and profile pictures of those Pages and accounts, Page access tokens (encrypted at rest), and the conversations with those Pages — participants&apos; names/IDs, message texts and attachments.</p>
+          <p>8.2. This data is used solely to display incoming messages in the User&apos;s dashboard and to send replies on the User&apos;s behalf. We do not use it for advertising, and we never sell or share it with third parties.</p>
+          <p>8.3. Deletion: disconnect the account in Chats → Accounts, or remove the Lehko app in your Facebook settings (Business Integrations) — the related data is deleted automatically. Details: <a href="/data-deletion" className="text-violet-600 underline">lehko.space/data-deletion</a>.</p>
+          <h2 className="text-xl font-semibold">9. User Rights</h2>
           <p>
             You have the right to access your data, correct it, or request deletion. To exercise these rights,
             contact us at support@lehko.space.
           </p>
-          <h2 className="text-xl font-semibold">9. Contact</h2>
+          <h2 className="text-xl font-semibold">10. Contact</h2>
           <p>LehkoTrack</p>
           <p>Lviv, Ukraine</p>
           <p>Email: support@lehko.space</p>

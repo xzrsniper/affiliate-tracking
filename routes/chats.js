@@ -9,12 +9,15 @@ import {
   GraphError,
   buildOAuthUrl,
   connectAccountsFromUserToken,
+  deletionConfirmationCode,
   exchangeCodeForUserToken,
   getMetaConfig,
   isMessagingWindowError,
   isMetaConfigured,
   isTokenError,
+  parseSignedRequest,
   processWebhookPayload,
+  purgeChatAccount,
   sendTextMessage,
   serializeAccount,
   serializeConversation,
@@ -80,6 +83,29 @@ router.post('/webhook', async (req, res) => {
   } catch (error) {
     console.error('[chats] webhook processing failed:', error.message);
   }
+});
+
+// ── Meta platform callbacks (deauthorize / data deletion) ──────────────────
+
+router.post('/meta/deauthorize', async (req, res) => {
+  const payload = parseSignedRequest(req.body?.signed_request);
+  if (!payload?.user_id) return res.status(400).json({ error: 'invalid_signed_request' });
+  await ChatAccount.update(
+    { is_active: false, last_error: 'deauthorized' },
+    { where: { fb_user_id: String(payload.user_id) } }
+  );
+  res.sendStatus(200);
+});
+
+router.post('/meta/data-deletion', async (req, res) => {
+  const payload = parseSignedRequest(req.body?.signed_request);
+  if (!payload?.user_id) return res.status(400).json({ error: 'invalid_signed_request' });
+  const fbUserId = String(payload.user_id);
+  const accounts = await ChatAccount.findAll({ where: { fb_user_id: fbUserId } });
+  for (const account of accounts) await purgeChatAccount(account);
+  const code = deletionConfirmationCode(fbUserId, payload.issued_at || Date.now());
+  console.log(`[chats] Meta data deletion for fb user ${fbUserId}: removed ${accounts.length} account(s), code ${code}`);
+  res.json({ url: `${getFrontendUrl(req)}/data-deletion?code=${code}`, confirmation_code: code });
 });
 
 // ── OAuth ───────────────────────────────────────────────────────────────────
@@ -160,10 +186,7 @@ router.delete('/accounts/:id', authenticate, async (req, res) => {
   const id = parseId(req.params.id);
   const account = id && await ChatAccount.findOne({ where: { id, user_id: req.user.id } });
   if (!account) return res.status(404).json({ error: 'not_found' });
-  const convoIds = (await ChatConversation.findAll({ where: { account_id: account.id }, attributes: ['id'], raw: true })).map((c) => c.id);
-  if (convoIds.length) await ChatMessage.destroy({ where: { conversation_id: convoIds } });
-  await ChatConversation.destroy({ where: { account_id: account.id } });
-  await account.destroy();
+  await purgeChatAccount(account);
   res.json({ success: true });
 });
 

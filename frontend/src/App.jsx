@@ -37,6 +37,7 @@ const BlogPost = lazy(() => import('./pages/BlogPost.jsx'));
 const Terms = lazy(() => import('./pages/Terms.jsx'));
 const Privacy = lazy(() => import('./pages/Privacy.jsx'));
 const Refund = lazy(() => import('./pages/Refund.jsx'));
+const DataDeletion = lazy(() => import('./pages/DataDeletion.jsx'));
 const TrackingOutboundRedirect = lazy(() => import('./pages/TrackingOutboundRedirect.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 const DashboardPreview = lazy(() => import('./pages/DashboardPreview.jsx'));
@@ -123,6 +124,10 @@ function AppRoutes() {
           <Route
             path="/refund"
             element={<Refund />}
+          />
+          <Route
+            path="/data-deletion"
+            element={<DataDeletion />}
           />
           <Route
             path="/report/:token"

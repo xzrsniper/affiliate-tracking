@@ -248,7 +248,6 @@
     "previewStageClicks": "Clicks",
     "previewStageConv": "Conversions",
     "previewStageRev": "Revenue",
-    "previewAttribution": "Attribution",
     "previewDemoData": "Demo data",
     "previewSourcesLabel": "Traffic sources",
     "previewCrLabel": "Conversion",
@@ -1349,5 +1348,19 @@
   "app": {
     "errorTitle": "Application error",
     "errorLoading": "Error loading application"
+  },
+  "dataDeletion": {
+    "title": "Facebook & Instagram data deletion",
+    "doneTitle": "Your deletion request has been completed",
+    "doneText": "All connected Pages, Instagram accounts, conversations and access tokens linked to your Facebook account have been removed from Lehko.",
+    "codeLabel": "Confirmation code:",
+    "intro": "This page explains how to delete the data Lehko receives from Facebook and Instagram when you connect your Pages in the Chats section.",
+    "whatWeStore": "We only store what is needed for the inbox to work: the IDs, names and profile pictures of your Pages and Instagram accounts, encrypted Page access tokens, and the conversations with those Pages (participants' names, message texts and attachments).",
+    "howTitle": "How to delete your data",
+    "step1": "In Lehko, open Chats → Accounts and click \"Disconnect\" next to the account — its token, conversations and messages are deleted immediately.",
+    "step2": "Or, on Facebook, go to Settings & privacy → Settings → Business Integrations, find Lehko and click \"Remove\". Facebook sends us a request and all related data is deleted automatically.",
+    "step3": "Or email support@lehko.space with the subject \"Data deletion\" and we will delete the data manually.",
+    "timing": "Automatic deletion happens immediately; email requests are processed within 30 days.",
+    "privacyLink": "Privacy Policy"
   }
 }

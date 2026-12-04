@@ -22,6 +22,11 @@ const ChatAccount = sequelize.define('ChatAccount', {
     allowNull: false,
     comment: 'Facebook Page ID or Instagram professional account ID'
   },
+  fb_user_id: {
+    type: DataTypes.STRING(64),
+    allowNull: true,
+    comment: 'App-scoped Facebook user ID of the person who connected the account (for Meta data deletion requests)'
+  },
   page_id: {
     type: DataTypes.STRING(64),
     allowNull: false,
@@ -67,7 +72,8 @@ const ChatAccount = sequelize.define('ChatAccount', {
   indexes: [
     { fields: ['user_id'] },
     { unique: true, fields: ['user_id', 'platform', 'external_id'] },
-    { fields: ['platform', 'external_id'] }
+    { fields: ['platform', 'external_id'] },
+    { fields: ['fb_user_id'] }
   ]
 });
 
