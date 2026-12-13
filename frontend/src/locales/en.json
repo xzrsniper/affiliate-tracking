@@ -655,7 +655,8 @@
       "invalid_state": "The connection session expired. Please try again.",
       "meta_not_configured": "Meta integration is not configured on the server yet.",
       "callback_error": "Could not finish connecting. Please try again.",
-      "instagram_not_configured": "Instagram Login is not configured on the server."
+      "instagram_not_configured": "Instagram Login is not configured on the server.",
+      "missing_params": "Instagram did not return an access code. Check the Instagram App ID in Business login settings (not the Meta App ID) and the OAuth redirect URI."
     },
     "igAdvancedAccess": "These Instagram accounts were connected via Facebook and cannot receive Directs without Advanced Access. Disconnect them and reconnect with “Connect Instagram”.",
     "igAdvancedAccessShort": "Needs Instagram Login",

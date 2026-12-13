@@ -655,7 +655,8 @@
       "invalid_state": "Сесія підключення застаріла. Спробуйте ще раз.",
       "meta_not_configured": "Інтеграцію з Meta ще не налаштовано на сервері.",
       "callback_error": "Не вдалося завершити підключення. Спробуйте ще раз.",
-      "instagram_not_configured": "Instagram Login ще не налаштовано на сервері."
+      "instagram_not_configured": "Instagram Login ще не налаштовано на сервері.",
+      "missing_params": "Instagram не повернув код доступу. Перевірте Instagram App ID у Business login settings (не Meta App ID) і OAuth redirect URI."
     },
     "igAdvancedAccess": "Ці Instagram-акаунти підключені через Facebook і не можуть отримувати Direct без Advanced Access. Відключіть їх і підключіть заново кнопкою «Підключити Instagram».",
     "igAdvancedAccessShort": "Потрібен Instagram Login",

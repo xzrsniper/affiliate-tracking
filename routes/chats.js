@@ -174,7 +174,16 @@ router.get('/oauth/instagram/callback', async (req, res) => {
   const frontendUrl = getFrontendUrl(req);
   const fail = (reason) => res.redirect(`${frontendUrl}/chats?connected=0&err=${encodeURIComponent(reason)}`);
   try {
-    const { code, state, error } = req.query;
+    const { code, state, error, error_reason: errorReason, error_description: errorDescription } = req.query;
+    // Log keys only (never log code/state values — they are secrets).
+    console.warn('[chats] Instagram OAuth callback', {
+      keys: Object.keys(req.query || {}),
+      hasCode: Boolean(code),
+      hasState: Boolean(state),
+      error: error ? String(error) : null,
+      errorReason: errorReason ? String(errorReason) : null,
+      errorDescription: errorDescription ? String(errorDescription).slice(0, 200) : null
+    });
     if (error) return fail(String(error));
     if (!code || !state) return fail('missing_params');
     if (!isInstagramLoginConfigured()) return fail('instagram_not_configured');
