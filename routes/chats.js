@@ -10,6 +10,7 @@ import {
   buildInstagramOAuthUrl,
   buildOAuthUrl,
   connectAccountsFromUserToken,
+  connectInstagramAccountsFromUnifiedToken,
   connectInstagramFromOAuthCode,
   deletionConfirmationCode,
   exchangeCodeForUserToken,
@@ -145,7 +146,34 @@ router.get('/connect', authenticate, (req, res) => {
 router.get('/connect/instagram', authenticate, (req, res) => {
   if (!isInstagramConnectConfigured()) return res.status(503).json({ error: 'instagram_not_configured' });
   const state = jwt.sign({ userId: req.user.id, purpose: IG_OAUTH_STATE_PURPOSE }, getJwtSecret(), { expiresIn: '15m' });
-  res.json({ url: buildInstagramOAuthUrl({ redirectUri: getInstagramRedirectUri(req), state }) });
+  res.json({
+    url: buildInstagramOAuthUrl({ redirectUri: getInstagramRedirectUri(req), state }),
+    unified: isInstagramUnifiedConfigured()
+  });
+});
+
+/** Paste a token from Meta App Dashboard → Generate access tokens (Unified Login). */
+router.post('/connect/instagram/token', authenticate, async (req, res) => {
+  if (!isInstagramUnifiedConfigured() && !isMetaConfigured()) {
+    return res.status(503).json({ error: 'instagram_not_configured' });
+  }
+  const accessToken = String(req.body?.access_token || '').trim();
+  if (!accessToken) return res.status(400).json({ error: 'missing_token' });
+  try {
+    const accounts = await connectInstagramAccountsFromUnifiedToken(req.user.id, accessToken);
+    startBackgroundSync(accounts);
+    res.json({
+      connected: accounts.length,
+      accounts: accounts.map((a) => serializeAccount(a))
+    });
+  } catch (error) {
+    console.error('[chats] Instagram token connect error:', error.message);
+    if (error?.code === 'no_instagram_accounts' || /no instagram accounts/i.test(error?.message || '')) {
+      return res.status(400).json({ error: 'no_instagram_accounts' });
+    }
+    if (isTokenError(error)) return res.status(400).json({ error: 'invalid_token' });
+    return graphErrorResponse(res, error, 'callback_error');
+  }
 });
 
 router.get('/oauth/callback', async (req, res) => {

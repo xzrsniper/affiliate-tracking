@@ -361,11 +361,10 @@ async function exchangeUnifiedInstagramCode({ code, redirectUri }) {
   });
 }
 
-/** Connects Instagram professional accounts via Instagram API with Unified Login. */
-export async function connectInstagramAccountsFromUnifiedCode(userId, { code, redirectUri }) {
-  const tokenRes = await exchangeUnifiedInstagramCode({ code, redirectUri });
-  const token = tokenRes?.access_token;
-  if (!token) throw new GraphError('Unified Instagram token missing', { status: 502 });
+/** Saves Instagram accounts covered by a Unified Login / Generate-token access token. */
+export async function connectInstagramAccountsFromUnifiedToken(userId, accessToken) {
+  const token = String(accessToken || '').trim();
+  if (!token) throw new GraphError('Unified Instagram token missing', { status: 400 });
 
   const me = await graph('/me', { token, params: { fields: 'client_business_id' } }).catch(() => null);
   const clientBusinessId = me?.client_business_id ? String(me.client_business_id) : null;
@@ -405,6 +404,14 @@ export async function connectInstagramAccountsFromUnifiedCode(userId, { code, re
     throw new GraphError('No Instagram accounts were shared during login', { status: 400, code: 'no_instagram_accounts' });
   }
   return accounts;
+}
+
+/** Connects Instagram professional accounts via Instagram API with Unified Login OAuth. */
+export async function connectInstagramAccountsFromUnifiedCode(userId, { code, redirectUri }) {
+  const tokenRes = await exchangeUnifiedInstagramCode({ code, redirectUri });
+  const token = tokenRes?.access_token;
+  if (!token) throw new GraphError('Unified Instagram token missing', { status: 502 });
+  return connectInstagramAccountsFromUnifiedToken(userId, token);
 }
 
 /** Connects one Instagram professional account via Instagram Business Login (legacy). */

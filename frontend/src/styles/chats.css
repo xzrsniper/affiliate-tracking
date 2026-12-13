@@ -230,3 +230,31 @@
 .chats-ig-btn svg { width: 18px; height: 18px; }
 .chats-onboard .chats-connect-stack { margin-top: 8px; }
 .app-modal__body .chats-connect-stack { max-width: none; }
+.chats-token-steps {
+  margin: 0 0 16px;
+  padding-left: 1.2rem;
+  color: var(--app-ink-2);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.chats-token-steps li + li { margin-top: 0.45rem; }
+.chats-token-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+  color: var(--app-ink-3);
+}
+.chats-token-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  background: var(--app-bg);
+  color: var(--app-ink);
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  resize: vertical;
+  min-height: 96px;
+}
+.chats-token-actions { margin-top: 14px; }
