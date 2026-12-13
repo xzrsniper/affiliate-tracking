@@ -239,8 +239,9 @@ export function buildInstagramOAuthUrl({ redirectUri, state }) {
   url.searchParams.set('scope', IG_OAUTH_SCOPES.join(','));
   url.searchParams.set('state', state);
   // Prefer Instagram credentials so the business account logs in as itself.
+  // Do not set force_reauth — Instagram 429s the login page when reauth is forced
+  // and the same browser/IP retries the OAuth flow too often.
   url.searchParams.set('enable_fb_login', '0');
-  url.searchParams.set('force_reauth', 'true');
   return url.toString();
 }
 
