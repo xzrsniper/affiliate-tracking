@@ -631,7 +631,7 @@
     "emptyBullet1": "Facebook Pages via Facebook Login",
     "emptyBullet2": "Instagram Direct via Instagram Login (your own business accounts)",
     "emptyBullet3": "Reply from the tracker within the 24-hour window",
-    "igNote": "For Instagram: the account must be Business or Creator and added as an Instagram Tester in your Meta app. In Instagram enable: Settings → Messages → Connected tools → “Allow access to messages”.",
+    "igNote": "Connect opens Meta Business Login — choose Sign in with Instagram (not Facebook). The account must be Business/Creator. In Instagram enable: Settings → Messages → Connected tools → “Allow access to messages”.",
     "notConfiguredTitle": "Meta integration is not configured yet",
     "notConfiguredText": "Meta is not configured on the server yet. Add META_APP_ID / META_APP_SECRET for Facebook and INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET for Instagram Login.",
     "connectedOk": "Accounts connected: {{count}}",
