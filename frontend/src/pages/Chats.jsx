@@ -94,11 +94,18 @@ function useRelativeTime() {
 
 function AttachmentView({ attachment, t }) {
   const label = t(`chats.${attachment.type}`, { defaultValue: t('chats.attachment') });
-  if (attachment.type === 'image' || attachment.type === 'sticker') {
-    if (!attachment.url) return <span className="chats-attachment">{label}</span>;
+  const isVisual = attachment.type === 'image'
+    || attachment.type === 'sticker'
+    || attachment.type === 'story_mention'
+    || attachment.type === 'story_reply';
+  if (isVisual) {
+    if (!attachment.url) return <span className="chats-attachment chats-attachment--muted">{label}</span>;
     return (
       <a href={attachment.url} target="_blank" rel="noopener noreferrer" className="chats-attachment-img">
         <img src={attachment.url} alt={label} loading="lazy" referrerPolicy="no-referrer" />
+        {(attachment.type === 'story_mention' || attachment.type === 'story_reply') && (
+          <span className="chats-attachment-caption">{label}</span>
+        )}
       </a>
     );
   }
@@ -107,6 +114,9 @@ function AttachmentView({ attachment, t }) {
   }
   if (attachment.type === 'audio' && attachment.url) {
     return <audio className="chats-attachment-audio" src={attachment.url} controls preload="none" />;
+  }
+  if (attachment.type === 'unsupported') {
+    return <span className="chats-attachment chats-attachment--muted">{label}</span>;
   }
   return attachment.url ? (
     <a href={attachment.url} target="_blank" rel="noopener noreferrer" className="chats-attachment">
@@ -724,6 +734,9 @@ export default function Chats() {
                           <AttachmentView key={`${message.id}-${i}`} attachment={attachment} t={t} />
                         ))}
                         {message.text && <div className="chats-msg__text">{message.text}</div>}
+                        {!message.text && !(message.attachments || []).length && (
+                          <div className="chats-msg__text chats-msg__text--muted">{t('chats.emptyMessage')}</div>
+                        )}
                         <div className="chats-msg__time">
                           {new Date(message.sent_at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
                         </div>
