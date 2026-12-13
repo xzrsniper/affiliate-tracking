@@ -7,11 +7,16 @@ import { getJwtSecret } from '../utils/secrets.js';
 import { timingSafeEqualString } from '../utils/crypto.js';
 import {
   GraphError,
+  buildInstagramOAuthUrl,
   buildOAuthUrl,
   connectAccountsFromUserToken,
+  connectInstagramAccountsFromUnifiedToken,
+  connectInstagramFromOAuthCode,
   deletionConfirmationCode,
   exchangeCodeForUserToken,
   getMetaConfig,
+  isInstagramConnectConfigured,
+  isInstagramUnifiedConfigured,
   isMessagingWindowError,
   isMetaConfigured,
   isTokenError,
@@ -30,6 +35,7 @@ import {
 const router = express.Router();
 
 const OAUTH_STATE_PURPOSE = 'meta_chats_oauth';
+const IG_OAUTH_STATE_PURPOSE = 'instagram_chats_oauth';
 const MESSAGE_RESYNC_MS = 20 * 1000;
 const INSTAGRAM_MAX_BYTES = 1000;
 const MESSENGER_MAX_CHARS = 2000;
@@ -37,6 +43,19 @@ const MESSENGER_MAX_CHARS = 2000;
 function getRedirectUri(req) {
   if (process.env.META_OAUTH_REDIRECT_URI) return process.env.META_OAUTH_REDIRECT_URI;
   return `${req.protocol}://${req.get('host')}/api/chats/oauth/callback`;
+}
+
+function getInstagramRedirectUri(req) {
+  // Unified Login runs through Facebook Login for Business. That product only
+  // accepts redirect URIs registered under Facebook Login → Valid OAuth Redirect
+  // URIs. Reuse the Facebook chats callback when Unified is configured so we do
+  // not hit Meta's "URL blocked" for a separate Instagram-only callback.
+  if (isInstagramUnifiedConfigured()) {
+    if (process.env.META_OAUTH_REDIRECT_URI) return process.env.META_OAUTH_REDIRECT_URI;
+    return getRedirectUri(req);
+  }
+  if (process.env.INSTAGRAM_OAUTH_REDIRECT_URI) return process.env.INSTAGRAM_OAUTH_REDIRECT_URI;
+  return `${req.protocol}://${req.get('host')}/api/chats/oauth/instagram/callback`;
 }
 
 function getFrontendUrl(req) {
@@ -111,13 +130,50 @@ router.post('/meta/data-deletion', async (req, res) => {
 // ── OAuth ───────────────────────────────────────────────────────────────────
 
 router.get('/status', authenticate, (req, res) => {
-  res.json({ configured: isMetaConfigured() });
+  res.json({
+    configured: isMetaConfigured() || isInstagramConnectConfigured(),
+    facebook: isMetaConfigured(),
+    instagram: isInstagramConnectConfigured()
+  });
 });
 
 router.get('/connect', authenticate, (req, res) => {
   if (!isMetaConfigured()) return res.status(503).json({ error: 'meta_not_configured' });
   const state = jwt.sign({ userId: req.user.id, purpose: OAUTH_STATE_PURPOSE }, getJwtSecret(), { expiresIn: '15m' });
   res.json({ url: buildOAuthUrl({ redirectUri: getRedirectUri(req), state }) });
+});
+
+router.get('/connect/instagram', authenticate, (req, res) => {
+  if (!isInstagramConnectConfigured()) return res.status(503).json({ error: 'instagram_not_configured' });
+  const state = jwt.sign({ userId: req.user.id, purpose: IG_OAUTH_STATE_PURPOSE }, getJwtSecret(), { expiresIn: '15m' });
+  res.json({
+    url: buildInstagramOAuthUrl({ redirectUri: getInstagramRedirectUri(req), state }),
+    unified: isInstagramUnifiedConfigured()
+  });
+});
+
+/** Paste a token from Meta App Dashboard → Generate access tokens (Unified Login). */
+router.post('/connect/instagram/token', authenticate, async (req, res) => {
+  if (!isInstagramUnifiedConfigured() && !isMetaConfigured()) {
+    return res.status(503).json({ error: 'instagram_not_configured' });
+  }
+  const accessToken = String(req.body?.access_token || '').trim();
+  if (!accessToken) return res.status(400).json({ error: 'missing_token' });
+  try {
+    const accounts = await connectInstagramAccountsFromUnifiedToken(req.user.id, accessToken);
+    startBackgroundSync(accounts);
+    res.json({
+      connected: accounts.length,
+      accounts: accounts.map((a) => serializeAccount(a))
+    });
+  } catch (error) {
+    console.error('[chats] Instagram token connect error:', error.message);
+    if (error?.code === 'no_instagram_accounts' || /no instagram accounts/i.test(error?.message || '')) {
+      return res.status(400).json({ error: 'no_instagram_accounts' });
+    }
+    if (isTokenError(error)) return res.status(400).json({ error: 'invalid_token' });
+    return graphErrorResponse(res, error, 'callback_error');
+  }
 });
 
 router.get('/oauth/callback', async (req, res) => {
@@ -127,7 +183,6 @@ router.get('/oauth/callback', async (req, res) => {
     const { code, state, error } = req.query;
     if (error) return fail(String(error));
     if (!code || !state) return fail('missing_params');
-    if (!isMetaConfigured()) return fail('meta_not_configured');
 
     let decoded;
     try {
@@ -135,7 +190,23 @@ router.get('/oauth/callback', async (req, res) => {
     } catch {
       return fail('invalid_state');
     }
-    if (decoded?.purpose !== OAUTH_STATE_PURPOSE || !decoded?.userId) return fail('invalid_state');
+    if (!decoded?.userId) return fail('invalid_state');
+
+    // Instagram Unified Login reuses this redirect URI (Facebook Login whitelist).
+    if (decoded.purpose === IG_OAUTH_STATE_PURPOSE) {
+      if (!isInstagramConnectConfigured()) return fail('instagram_not_configured');
+      const cleanCode = String(code).replace(/#_+$/, '');
+      const accounts = await connectInstagramFromOAuthCode(decoded.userId, {
+        code: cleanCode,
+        redirectUri: getInstagramRedirectUri(req)
+      });
+      if (!accounts.length) return fail('no_instagram_accounts');
+      startBackgroundSync(accounts);
+      return res.redirect(`${frontendUrl}/chats?connected=${accounts.length}`);
+    }
+
+    if (decoded.purpose !== OAUTH_STATE_PURPOSE) return fail('invalid_state');
+    if (!isMetaConfigured()) return fail('meta_not_configured');
 
     const userToken = await exchangeCodeForUserToken({ code: String(code), redirectUri: getRedirectUri(req) });
     const accounts = await connectAccountsFromUserToken(decoded.userId, userToken);
@@ -147,6 +218,53 @@ router.get('/oauth/callback', async (req, res) => {
     return res.redirect(`${frontendUrl}/chats?connected=${accounts.length}`);
   } catch (error) {
     console.error('[chats] OAuth callback error:', error.message);
+    if (error?.code === 'no_instagram_accounts' || /no instagram accounts/i.test(error?.message || '')) {
+      return fail('no_instagram_accounts');
+    }
+    return fail('callback_error');
+  }
+});
+
+router.get('/oauth/instagram/callback', async (req, res) => {
+  const frontendUrl = getFrontendUrl(req);
+  const fail = (reason) => res.redirect(`${frontendUrl}/chats?connected=0&err=${encodeURIComponent(reason)}`);
+  try {
+    const { code, state, error, error_reason: errorReason, error_description: errorDescription } = req.query;
+    // Log keys only (never log code/state values — they are secrets).
+    console.warn('[chats] Instagram OAuth callback', {
+      keys: Object.keys(req.query || {}),
+      hasCode: Boolean(code),
+      hasState: Boolean(state),
+      error: error ? String(error) : null,
+      errorReason: errorReason ? String(errorReason) : null,
+      errorDescription: errorDescription ? String(errorDescription).slice(0, 200) : null
+    });
+    if (error) return fail(String(error));
+    if (!code || !state) return fail('missing_params');
+    if (!isInstagramConnectConfigured()) return fail('instagram_not_configured');
+
+    let decoded;
+    try {
+      decoded = jwt.verify(String(state), getJwtSecret());
+    } catch {
+      return fail('invalid_state');
+    }
+    if (decoded?.purpose !== IG_OAUTH_STATE_PURPOSE || !decoded?.userId) return fail('invalid_state');
+
+    // Instagram appends "#_" to the code in some browsers — strip it.
+    const cleanCode = String(code).replace(/#_+$/, '');
+    const accounts = await connectInstagramFromOAuthCode(decoded.userId, {
+      code: cleanCode,
+      redirectUri: getInstagramRedirectUri(req)
+    });
+    if (!accounts.length) return fail('no_instagram_accounts');
+    startBackgroundSync(accounts);
+    return res.redirect(`${frontendUrl}/chats?connected=${accounts.length}`);
+  } catch (error) {
+    console.error('[chats] Instagram OAuth callback error:', error.message);
+    if (error?.code === 'no_instagram_accounts' || /no instagram accounts/i.test(error?.message || '')) {
+      return fail('no_instagram_accounts');
+    }
     return fail('callback_error');
   }
 });
@@ -168,7 +286,9 @@ router.get('/accounts', authenticate, async (req, res) => {
     unreadByAccount[row.account_id] = (unreadByAccount[row.account_id] || 0) + Number(row.unread_count || 0);
   }
   res.json({
-    configured: isMetaConfigured(),
+    configured: isMetaConfigured() || isInstagramConnectConfigured(),
+    facebook: isMetaConfigured(),
+    instagram: isInstagramConnectConfigured(),
     accounts: accounts.map((a) => ({ ...serializeAccount(a), unread: unreadByAccount[a.id] || 0 }))
   });
 });

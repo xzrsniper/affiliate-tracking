@@ -24,6 +24,7 @@ import googleSheetsRoutes from './routes/googleSheets.js';
 import reportRoutes from './routes/reports.js';
 import chatRoutes from './routes/chats.js';
 import { BlogPost, PageContent, User, ChatAccount, ChatConversation, ChatMessage } from './models/index.js';
+import { refreshExpiringInstagramTokens } from './services/metaChats.js';
 import { Op, fn, col, DataTypes } from 'sequelize';
 import { applySeoToHtml, loadSpaIndexHtml } from './utils/seoShell.js';
 import {
@@ -683,6 +684,21 @@ const startServer = async () => {
         if (chatAccountColumns && !chatAccountColumns.fb_user_id) {
           await queryInterface.addColumn('chat_accounts', 'fb_user_id', { type: DataTypes.STRING(64), allowNull: true });
         }
+        if (chatAccountColumns && !chatAccountColumns.auth_type) {
+          await queryInterface.addColumn('chat_accounts', 'auth_type', {
+            type: DataTypes.ENUM('facebook_page', 'instagram_login', 'instagram_unified'),
+            allowNull: false,
+            defaultValue: 'facebook_page'
+          });
+        } else if (chatAccountColumns?.auth_type) {
+          // Expand ENUM for Instagram API with Unified Login (MariaDB/MySQL).
+          await sequelize.query(
+            "ALTER TABLE chat_accounts MODIFY COLUMN auth_type ENUM('facebook_page','instagram_login','instagram_unified') NOT NULL DEFAULT 'facebook_page'"
+          ).catch((err) => console.warn('⚠️  Could not expand chat_accounts.auth_type ENUM:', err.message));
+        }
+        if (chatAccountColumns && !chatAccountColumns.token_expires_at) {
+          await queryInterface.addColumn('chat_accounts', 'token_expires_at', { type: DataTypes.DATE, allowNull: true });
+        }
         await ChatAccount.sync();
         await ChatConversation.sync();
         await ChatMessage.sync();
@@ -690,6 +706,15 @@ const startServer = async () => {
         console.warn('⚠️  Could not ensure chat tables:', chatSchemaError.message);
       }
     }
+
+    // Instagram Login long-lived tokens last ~60 days; refresh those that expire soon.
+    const refreshIgTokens = () => {
+      refreshExpiringInstagramTokens({ withinDays: 14 })
+        .then((n) => { if (n > 0) console.log(`[chats] refreshed ${n} Instagram token(s)`); })
+        .catch((err) => console.warn('[chats] Instagram token refresh failed:', err.message));
+    };
+    setTimeout(refreshIgTokens, 30_000);
+    setInterval(refreshIgTokens, 24 * 60 * 60 * 1000);
 
     app.listen(PORT, () => {
       console.log(`🚀 Server is running on http://localhost:${PORT}`);
