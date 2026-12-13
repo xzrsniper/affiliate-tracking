@@ -80,6 +80,14 @@ function conversationOwnerId(account) {
   return isInstagramDirectAccount(account) ? account.external_id : account.page_id;
 }
 
+/** Unified Login system-user tokens reject appsecret_proof (Graph code 100). */
+function graphAuthForAccount(account) {
+  return {
+    host: graphHostForAccount(account),
+    appsecretProof: isInstagramUnifiedAccount(account) ? false : 'auto'
+  };
+}
+
 export class GraphError extends Error {
   constructor(message, { status, code, subcode, type } = {}) {
     super(message);
@@ -97,7 +105,7 @@ function appSecretProof(token) {
   return crypto.createHmac('sha256', appSecret).update(token).digest('hex');
 }
 
-async function graph(pathName, { method = 'GET', token, params = {}, body, host = 'facebook' } = {}) {
+async function graph(pathName, { method = 'GET', token, params = {}, body, host = 'facebook', appsecretProof = 'auto' } = {}) {
   const base = host === 'instagram' ? IG_GRAPH_BASE : GRAPH_BASE;
   const url = new URL(pathName.startsWith('http') ? pathName : `${base}${pathName}`);
   for (const [key, value] of Object.entries(params)) {
@@ -106,7 +114,11 @@ async function graph(pathName, { method = 'GET', token, params = {}, body, host 
   if (token) {
     url.searchParams.set('access_token', token);
     // appsecret_proof is for Facebook Graph with Page/User tokens, not Instagram Login tokens.
-    if (host !== 'instagram') {
+    // Business Integration System User tokens from Unified Login / Generate token often reject
+    // an appsecret_proof signed with the app secret (Meta returns code 100), so callers can
+    // pass appsecretProof: false.
+    const wantProof = appsecretProof === true || (appsecretProof === 'auto' && host !== 'instagram');
+    if (wantProof) {
       const proof = appSecretProof(token);
       if (proof) url.searchParams.set('appsecret_proof', proof);
     }
@@ -333,12 +345,13 @@ async function exchangeInstagramLongLived(shortLivedToken) {
   });
 }
 
-async function subscribeInstagramAccount(igUserId, token, { host = 'instagram' } = {}) {
+async function subscribeInstagramAccount(igUserId, token, { host = 'instagram', appsecretProof = 'auto' } = {}) {
   try {
     await graph(`/${igUserId}/subscribed_apps`, {
       method: 'POST',
       host,
       token,
+      appsecretProof,
       params: { subscribed_fields: IG_MESSAGING_SUBSCRIBED_FIELDS }
     });
     return true;
@@ -366,7 +379,9 @@ export async function connectInstagramAccountsFromUnifiedToken(userId, accessTok
   const token = String(accessToken || '').trim();
   if (!token) throw new GraphError('Unified Instagram token missing', { status: 400 });
 
-  const me = await graph('/me', { token, params: { fields: 'client_business_id' } }).catch(() => null);
+  // Generate-token / Unified SUAT: never send appsecret_proof.
+  const auth = { token, appsecretProof: false };
+  const me = await graph('/me', { ...auth, params: { fields: 'client_business_id' } }).catch(() => null);
   const clientBusinessId = me?.client_business_id ? String(me.client_business_id) : null;
 
   const accounts = [];
@@ -374,15 +389,15 @@ export async function connectInstagramAccountsFromUnifiedToken(userId, accessTok
   let guard = 0;
   do {
     const data = next
-      ? await graph(next)
+      ? await graph(next, { appsecretProof: false })
       : await graph('/me/assigned_instagram_accounts', {
-          token,
+          ...auth,
           params: { fields: 'id,username,name,profile_picture_url', limit: 50 }
         });
     for (const ig of data?.data || []) {
       if (!ig?.id) continue;
       const igId = String(ig.id);
-      await subscribeInstagramAccount(igId, token, { host: 'facebook' });
+      await subscribeInstagramAccount(igId, token, { host: 'facebook', appsecretProof: false });
       accounts.push(await upsertAccount(userId, {
         platform: 'instagram',
         external_id: igId,
@@ -576,13 +591,13 @@ async function findOrCreateConversation(account, participantId, defaults = {}) {
 async function fetchParticipantProfile(account, participantId) {
   const token = accountToken(account);
   if (!token) return null;
-  const host = graphHostForAccount(account);
+  const auth = graphAuthForAccount(account);
   try {
     if (account.platform === 'instagram') {
-      const p = await graph(`/${participantId}`, { token, host, params: { fields: 'name,username,profile_pic' } });
+      const p = await graph(`/${participantId}`, { token, ...auth, params: { fields: 'name,username,profile_pic' } });
       return { name: p.name || p.username || null, username: p.username || null, picture: p.profile_pic || null };
     }
-    const p = await graph(`/${participantId}`, { token, params: { fields: 'first_name,last_name,profile_pic' } });
+    const p = await graph(`/${participantId}`, { token, ...auth, params: { fields: 'first_name,last_name,profile_pic' } });
     const name = [p.first_name, p.last_name].filter(Boolean).join(' ') || null;
     return { name, username: null, picture: p.profile_pic || null };
   } catch {
@@ -742,7 +757,7 @@ export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
   }
   const token = accountToken(account);
   if (!token) throw new GraphError('Token unavailable', { code: 190 });
-  const host = graphHostForAccount(account);
+  const auth = graphAuthForAccount(account);
   const ownerId = conversationOwnerId(account);
   let next = null;
   let page = 0;
@@ -750,10 +765,10 @@ export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
   try {
     do {
       const data = next
-        ? await graph(next, { host })
+        ? await graph(next, auth)
         : await graph(`/${ownerId}/conversations`, {
             token,
-            host,
+            ...auth,
             params: {
               platform: account.platform === 'instagram' ? 'instagram' : 'messenger',
               fields: 'id,updated_time,unread_count,participants,messages.limit(1){id,message,from,created_time,attachments{mime_type,image_data,video_data,file_url}}',
@@ -827,7 +842,7 @@ export async function syncConversationMessages(account, convo, { limit = 50 } = 
   if (!token) return;
   const data = await graph(`/${convo.external_id}`, {
     token,
-    host: graphHostForAccount(account),
+    ...graphAuthForAccount(account),
     params: { fields: `messages.limit(${limit}){${MESSAGE_FIELDS}}` }
   });
   const messages = data?.messages?.data || [];
@@ -850,7 +865,7 @@ export async function syncConversationMessages(account, convo, { limit = 50 } = 
 export async function sendTextMessage(account, convo, text) {
   const token = accountToken(account);
   if (!token) throw new GraphError('Token unavailable', { code: 190 });
-  const host = graphHostForAccount(account);
+  const auth = graphAuthForAccount(account);
   const ownerId = conversationOwnerId(account);
   const payload = {
     recipient: { id: convo.participant_id },
@@ -859,7 +874,7 @@ export async function sendTextMessage(account, convo, text) {
   };
   let result;
   try {
-    result = await graph(`/${ownerId}/messages`, { method: 'POST', token, host, body: payload });
+    result = await graph(`/${ownerId}/messages`, { method: 'POST', token, ...auth, body: payload });
   } catch (error) {
     if (!isMessagingWindowError(error)) throw error;
     // Outside the 24h window only the HUMAN_AGENT tag (7 days) is allowed, and only
@@ -868,7 +883,7 @@ export async function sendTextMessage(account, convo, text) {
     result = await graph(`/${ownerId}/messages`, {
       method: 'POST',
       token,
-      host,
+      ...auth,
       body: { ...payload, messaging_type: 'MESSAGE_TAG', tag: 'HUMAN_AGENT' }
     });
   }

@@ -69,6 +69,14 @@ function errorKey(err) {
   return err?.response?.data?.error || 'generic';
 }
 
+function errorText(err, t, fallback = 'generic') {
+  const key = errorKey(err);
+  const detail = err?.response?.data?.detail;
+  const base = t(`chats.errors.${key}`, { defaultValue: t(`chats.errors.${fallback}`) });
+  if (detail && key === 'callback_error') return `${base} (${detail})`;
+  return base;
+}
+
 function useRelativeTime() {
   const { i18n } = useTranslation();
   const locale = (i18n.language || 'uk').startsWith('uk') ? 'uk-UA' : 'en-GB';
@@ -361,7 +369,7 @@ export default function Chats() {
         loadConversations();
       }, 1500);
     } catch (err) {
-      setNotice({ type: 'bad', text: t(`chats.errors.${errorKey(err)}`, { defaultValue: t('chats.errors.callback_error') }) });
+      setNotice({ type: 'bad', text: errorText(err, t, 'callback_error') });
     } finally {
       setConnecting(false);
     }
