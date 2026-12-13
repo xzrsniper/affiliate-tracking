@@ -138,11 +138,15 @@
 .chats-msg--out { align-self: flex-end; background: var(--app-accent); color: #fff; border-bottom-right-radius: 6px; }
 .dark .app .chats-msg--out { color: #0b1220; }
 .chats-msg__text { white-space: pre-wrap; word-break: break-word; }
+.chats-msg__text--muted { opacity: 0.72; font-style: italic; }
 .chats-msg__time { align-self: flex-end; font-size: 0.66rem; opacity: 0.65; }
 
 .chats-attachment { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: inherit; text-decoration: underline; }
+.chats-attachment--muted { text-decoration: none; opacity: 0.8; font-style: italic; }
 .chats-attachment svg { width: 14px; height: 14px; }
+.chats-attachment-img { display: inline-flex; flex-direction: column; gap: 6px; max-width: 260px; text-decoration: none; color: inherit; }
 .chats-attachment-img img { display: block; max-width: 260px; max-height: 320px; border-radius: 12px; object-fit: cover; }
+.chats-attachment-caption { font-size: 0.78rem; opacity: 0.8; }
 .chats-attachment-video { max-width: 280px; border-radius: 12px; }
 .chats-attachment-audio { max-width: 260px; }
 

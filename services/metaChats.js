@@ -22,7 +22,7 @@ export const IG_OAUTH_SCOPES = [
 
 const IG_MESSAGING_SUBSCRIBED_FIELDS = 'messages,messaging_postbacks,message_reactions,messaging_seen';
 
-const MESSAGE_FIELDS = 'id,message,from,to,created_time,attachments{mime_type,name,image_data,video_data,file_url},sticker,shares{link,name}';
+const MESSAGE_FIELDS = 'id,message,from,to,created_time,attachments{mime_type,name,image_data,video_data,file_url},sticker,shares{link,name},story,is_unsupported';
 
 export function getMetaConfig() {
   return {
@@ -564,11 +564,23 @@ function truncate(text, max) {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 }
 
+const ATTACHMENT_PREVIEW_LABELS = {
+  image: 'Фото',
+  video: 'Відео',
+  audio: 'Аудіо',
+  file: 'Файл',
+  sticker: 'Стікер',
+  share: 'Посилання',
+  story_mention: 'Згадка в Stories',
+  story_reply: 'Відповідь на Stories',
+  unsupported: 'Непідтримуване повідомлення'
+};
+
 function previewText(text, attachments) {
   if (text) return truncate(text.replace(/\s+/g, ' ').trim(), 500);
   if (attachments?.length) {
     const type = attachments[0].type || 'file';
-    return `[${type}]`;
+    return ATTACHMENT_PREVIEW_LABELS[type] || `[${type}]`;
   }
   return null;
 }
@@ -616,25 +628,41 @@ async function enrichConversationProfile(account, convo) {
   });
 }
 
-/** Inserts a message once (deduped by Meta mid) and refreshes the conversation summary. */
+/** Inserts a message once (deduped by Meta mid) and refreshes the conversation summary.
+ *  Re-sync may fill in text/attachments for rows that were stored empty (e.g. story mentions). */
 async function storeMessage(convo, { mid, direction, text, attachments, sentAt }) {
   if (!mid) return null;
+  const payload = {
+    conversation_id: convo.id,
+    external_id: String(mid),
+    direction,
+    text: text || null,
+    attachments: attachments?.length ? JSON.stringify(attachments) : null,
+    sent_at: sentAt
+  };
   let message;
   try {
-    message = await ChatMessage.create({
-      conversation_id: convo.id,
-      external_id: String(mid),
-      direction,
-      text: text || null,
-      attachments: attachments?.length ? JSON.stringify(attachments) : null,
-      sent_at: sentAt
-    });
+    message = await ChatMessage.create(payload);
   } catch (error) {
-    if (error instanceof UniqueConstraintError) return null;
-    throw error;
+    if (!(error instanceof UniqueConstraintError)) throw error;
+    const existing = await ChatMessage.findOne({
+      where: { conversation_id: convo.id, external_id: String(mid) }
+    });
+    if (!existing) return null;
+    const needsFill =
+      ((!existing.text || !String(existing.text).trim()) && payload.text) ||
+      (!existing.attachments && payload.attachments);
+    if (!needsFill) return null;
+    await existing.update({
+      text: existing.text || payload.text,
+      attachments: existing.attachments || payload.attachments,
+      direction: existing.direction || direction,
+      sent_at: existing.sent_at || sentAt
+    });
+    message = existing;
   }
   if (!convo.last_message_at || sentAt >= new Date(convo.last_message_at)) {
-    convo.last_message_text = previewText(text, attachments);
+    convo.last_message_text = previewText(text, attachments) || convo.last_message_text;
     convo.last_message_at = sentAt;
     convo.last_message_direction = direction;
   }
@@ -662,7 +690,33 @@ function parseGraphAttachments(msg) {
   for (const s of msg?.shares?.data || []) {
     if (s.link) out.push({ type: 'share', url: s.link, name: s.name || null });
   }
+  // Instagram story mentions / replies arrive with empty `message` and a `story` object.
+  const mention = msg?.story?.mention;
+  if (mention) {
+    out.push({
+      type: 'story_mention',
+      url: mention.link || null,
+      id: mention.id ? String(mention.id) : null
+    });
+  }
+  const replyTo = msg?.story?.reply_to;
+  if (replyTo) {
+    out.push({
+      type: 'story_reply',
+      url: replyTo.link || null,
+      id: replyTo.id ? String(replyTo.id) : null
+    });
+  }
+  if (!out.length && msg?.is_unsupported) {
+    out.push({ type: 'unsupported', url: null });
+  }
   return out;
+}
+
+/** Prefer Graph `message` text; fall back to null for empty strings. */
+function graphMessageText(msg) {
+  const text = typeof msg?.message === 'string' ? msg.message.trim() : '';
+  return text || null;
 }
 
 // ── Webhooks ────────────────────────────────────────────────────────────────
@@ -771,7 +825,7 @@ export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
             ...auth,
             params: {
               platform: account.platform === 'instagram' ? 'instagram' : 'messenger',
-              fields: 'id,updated_time,unread_count,participants,messages.limit(1){id,message,from,created_time,attachments{mime_type,image_data,video_data,file_url}}',
+                  fields: `id,updated_time,unread_count,participants,messages.limit(1){${MESSAGE_FIELDS}}`,
               limit: 50
             }
           });
@@ -792,7 +846,7 @@ export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
           const direction = String(last.from?.id) === String(participant.id) ? 'in' : 'out';
           const isNewInbound = !created && direction === 'in' && convo.last_message_at && lastAt > new Date(convo.last_message_at);
           if (isNewInbound) updates.unread_count = (convo.unread_count || 0) + 1;
-          updates.last_message_text = previewText(last.message, parseGraphAttachments(last));
+          updates.last_message_text = previewText(graphMessageText(last), parseGraphAttachments(last));
           updates.last_message_at = lastAt;
           updates.last_message_direction = direction;
           if (direction === 'in' && (!convo.last_inbound_at || lastAt > new Date(convo.last_inbound_at))) {
@@ -851,7 +905,7 @@ export async function syncConversationMessages(account, convo, { limit = 50 } = 
     await storeMessage(convo, {
       mid: msg.id,
       direction: String(msg.from?.id) === String(convo.participant_id) ? 'in' : 'out',
-      text: msg.message || null,
+      text: graphMessageText(msg),
       attachments: parseGraphAttachments(msg),
       sentAt
     });
