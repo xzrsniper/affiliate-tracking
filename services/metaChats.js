@@ -264,16 +264,20 @@ export async function connectAccountsFromUserToken(userId, userToken) {
 
 export function buildInstagramOAuthUrl({ redirectUri, state }) {
   // Newer Meta apps only support Unified Login (Facebook Login for Business + config_id).
+  // Open on business.facebook.com with Instagram as the default login option so a browser
+  // already signed into Facebook does not skip straight to an empty Facebook asset picker.
   if (isInstagramUnifiedConfigured()) {
     const { appId, igConfigId } = getMetaConfig();
-    const url = new URL(`https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`);
+    const url = new URL(`https://business.facebook.com/${GRAPH_VERSION}/dialog/oauth`);
     url.searchParams.set('client_id', appId);
     url.searchParams.set('config_id', igConfigId);
     url.searchParams.set('redirect_uri', redirectUri);
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('state', state);
-    // Always show Instagram + Facebook login options.
+    url.searchParams.set('override_default_response_type', 'true');
+    url.searchParams.set('auth_type', 'rerequest');
     url.searchParams.set('prompt', 'login');
+    url.searchParams.set('default_business_login_option', 'IG');
+    url.searchParams.set('state', state);
     return url.toString();
   }
   const { igAppId } = getMetaConfig();

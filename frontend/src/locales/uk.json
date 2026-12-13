@@ -631,7 +631,7 @@
     "emptyBullet1": "Facebook-сторінки — через Facebook Login",
     "emptyBullet2": "Instagram Direct — через Instagram Login (власні бізнес-акаунти)",
     "emptyBullet3": "Відповіді прямо з трекера в межах 24 годин",
-    "igNote": "Для Instagram: акаунт має бути Business або Creator і доданий як Instagram Tester у Meta-додатку. Увімкніть у Instagram: Налаштування → Повідомлення → Підключені інструменти → «Дозволити доступ до повідомлень».",
+    "igNote": "Підключення відкриває вікно Meta Business Login — оберіть вхід через Instagram (не Facebook). Акаунт має бути Business/Creator. Увімкніть у Instagram: Налаштування → Повідомлення → Підключені інструменти → «Дозволити доступ до повідомлень».",
     "notConfiguredTitle": "Інтеграцію з Meta ще не налаштовано",
     "notConfiguredText": "На сервері ще не налаштовано Meta. Додайте META_APP_ID / META_APP_SECRET для Facebook і INSTAGRAM_APP_ID / INSTAGRAM_APP_SECRET для Instagram Login.",
     "connectedOk": "Підключено акаунтів: {{count}}",
