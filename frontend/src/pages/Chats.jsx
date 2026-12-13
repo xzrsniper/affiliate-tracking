@@ -213,7 +213,7 @@ export default function Chats() {
   const accountsById = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a])), [accounts]);
   const activeAccounts = useMemo(() => accounts.filter((a) => a.is_active), [accounts]);
   const igLimited = useMemo(
-    () => activeAccounts.some((a) => a.platform === 'instagram' && a.auth_type !== 'instagram_login' && a.last_error === IG_ADVANCED_ACCESS_ERROR),
+    () => activeAccounts.some((a) => a.platform === 'instagram' && a.auth_type !== 'instagram_login' && a.auth_type !== 'instagram_unified' && a.last_error === IG_ADVANCED_ACCESS_ERROR),
     [activeAccounts]
   );
 

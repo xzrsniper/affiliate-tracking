@@ -10,11 +10,11 @@ import {
   buildInstagramOAuthUrl,
   buildOAuthUrl,
   connectAccountsFromUserToken,
-  connectInstagramAccountFromCode,
+  connectInstagramFromOAuthCode,
   deletionConfirmationCode,
   exchangeCodeForUserToken,
   getMetaConfig,
-  isInstagramLoginConfigured,
+  isInstagramConnectConfigured,
   isMessagingWindowError,
   isMetaConfigured,
   isTokenError,
@@ -121,9 +121,9 @@ router.post('/meta/data-deletion', async (req, res) => {
 
 router.get('/status', authenticate, (req, res) => {
   res.json({
-    configured: isMetaConfigured() || isInstagramLoginConfigured(),
+    configured: isMetaConfigured() || isInstagramConnectConfigured(),
     facebook: isMetaConfigured(),
-    instagram: isInstagramLoginConfigured()
+    instagram: isInstagramConnectConfigured()
   });
 });
 
@@ -134,7 +134,7 @@ router.get('/connect', authenticate, (req, res) => {
 });
 
 router.get('/connect/instagram', authenticate, (req, res) => {
-  if (!isInstagramLoginConfigured()) return res.status(503).json({ error: 'instagram_not_configured' });
+  if (!isInstagramConnectConfigured()) return res.status(503).json({ error: 'instagram_not_configured' });
   const state = jwt.sign({ userId: req.user.id, purpose: IG_OAUTH_STATE_PURPOSE }, getJwtSecret(), { expiresIn: '15m' });
   res.json({ url: buildInstagramOAuthUrl({ redirectUri: getInstagramRedirectUri(req), state }) });
 });
@@ -186,7 +186,7 @@ router.get('/oauth/instagram/callback', async (req, res) => {
     });
     if (error) return fail(String(error));
     if (!code || !state) return fail('missing_params');
-    if (!isInstagramLoginConfigured()) return fail('instagram_not_configured');
+    if (!isInstagramConnectConfigured()) return fail('instagram_not_configured');
 
     let decoded;
     try {
@@ -198,14 +198,18 @@ router.get('/oauth/instagram/callback', async (req, res) => {
 
     // Instagram appends "#_" to the code in some browsers — strip it.
     const cleanCode = String(code).replace(/#_+$/, '');
-    const account = await connectInstagramAccountFromCode(decoded.userId, {
+    const accounts = await connectInstagramFromOAuthCode(decoded.userId, {
       code: cleanCode,
       redirectUri: getInstagramRedirectUri(req)
     });
-    startBackgroundSync([account]);
-    return res.redirect(`${frontendUrl}/chats?connected=1`);
+    if (!accounts.length) return fail('no_instagram_accounts');
+    startBackgroundSync(accounts);
+    return res.redirect(`${frontendUrl}/chats?connected=${accounts.length}`);
   } catch (error) {
     console.error('[chats] Instagram OAuth callback error:', error.message);
+    if (error?.code === 'no_instagram_accounts' || /no instagram accounts/i.test(error?.message || '')) {
+      return fail('no_instagram_accounts');
+    }
     return fail('callback_error');
   }
 });
@@ -227,9 +231,9 @@ router.get('/accounts', authenticate, async (req, res) => {
     unreadByAccount[row.account_id] = (unreadByAccount[row.account_id] || 0) + Number(row.unread_count || 0);
   }
   res.json({
-    configured: isMetaConfigured() || isInstagramLoginConfigured(),
+    configured: isMetaConfigured() || isInstagramConnectConfigured(),
     facebook: isMetaConfigured(),
-    instagram: isInstagramLoginConfigured(),
+    instagram: isInstagramConnectConfigured(),
     accounts: accounts.map((a) => ({ ...serializeAccount(a), unread: unreadByAccount[a.id] || 0 }))
   });
 });

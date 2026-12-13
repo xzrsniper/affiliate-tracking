@@ -686,10 +686,15 @@ const startServer = async () => {
         }
         if (chatAccountColumns && !chatAccountColumns.auth_type) {
           await queryInterface.addColumn('chat_accounts', 'auth_type', {
-            type: DataTypes.ENUM('facebook_page', 'instagram_login'),
+            type: DataTypes.ENUM('facebook_page', 'instagram_login', 'instagram_unified'),
             allowNull: false,
             defaultValue: 'facebook_page'
           });
+        } else if (chatAccountColumns?.auth_type) {
+          // Expand ENUM for Instagram API with Unified Login (MariaDB/MySQL).
+          await sequelize.query(
+            "ALTER TABLE chat_accounts MODIFY COLUMN auth_type ENUM('facebook_page','instagram_login','instagram_unified') NOT NULL DEFAULT 'facebook_page'"
+          ).catch((err) => console.warn('⚠️  Could not expand chat_accounts.auth_type ENUM:', err.message));
         }
         if (chatAccountColumns && !chatAccountColumns.token_expires_at) {
           await queryInterface.addColumn('chat_accounts', 'token_expires_at', { type: DataTypes.DATE, allowNull: true });

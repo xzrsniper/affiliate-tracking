@@ -3,7 +3,7 @@ import { Op, UniqueConstraintError } from 'sequelize';
 import { ChatAccount, ChatConversation, ChatMessage } from '../models/index.js';
 import { encryptAtRest, decryptAtRest, timingSafeEqualString } from '../utils/crypto.js';
 
-export const GRAPH_VERSION = (process.env.META_GRAPH_VERSION || 'v25.0').trim();
+export const GRAPH_VERSION = (process.env.META_GRAPH_VERSION || 'v27.0').trim();
 const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_VERSION}`;
 const IG_GRAPH_BASE = `https://graph.instagram.com/${GRAPH_VERSION}`;
 
@@ -20,6 +20,8 @@ export const IG_OAUTH_SCOPES = [
   'instagram_business_manage_messages'
 ];
 
+const IG_MESSAGING_SUBSCRIBED_FIELDS = 'messages,messaging_postbacks,message_reactions,messaging_seen';
+
 const MESSAGE_FIELDS = 'id,message,from,to,created_time,attachments{mime_type,name,image_data,video_data,file_url},sticker,shares{link,name}';
 
 export function getMetaConfig() {
@@ -29,7 +31,9 @@ export function getMetaConfig() {
     loginConfigId: (process.env.META_LOGIN_CONFIG_ID || '').trim(),
     verifyToken: (process.env.META_WEBHOOK_VERIFY_TOKEN || '').trim(),
     igAppId: (process.env.INSTAGRAM_APP_ID || '').trim(),
-    igAppSecret: (process.env.INSTAGRAM_APP_SECRET || '').trim()
+    igAppSecret: (process.env.INSTAGRAM_APP_SECRET || '').trim(),
+    // Facebook Login for Business configuration for Instagram API with Unified Login.
+    igConfigId: (process.env.INSTAGRAM_CONFIG_ID || '').trim()
   };
 }
 
@@ -38,14 +42,42 @@ export function isMetaConfigured() {
   return Boolean(appId && appSecret);
 }
 
-/** Instagram API with Instagram Login (own accounts via Standard Access + Instagram Testers). */
+/** Instagram API with Instagram Login (legacy Embed URL; unavailable for newer Meta apps). */
 export function isInstagramLoginConfigured() {
   const { igAppId, igAppSecret } = getMetaConfig();
   return Boolean(igAppId && igAppSecret);
 }
 
+/** Instagram API with Unified Login (required for Meta apps created after ~Oct 2026). */
+export function isInstagramUnifiedConfigured() {
+  const { appId, appSecret, igConfigId } = getMetaConfig();
+  return Boolean(appId && appSecret && igConfigId);
+}
+
+/** True when either Unified Login or legacy Instagram Login credentials are present. */
+export function isInstagramConnectConfigured() {
+  return isInstagramUnifiedConfigured() || isInstagramLoginConfigured();
+}
+
 export function isInstagramLoginAccount(account) {
   return account?.platform === 'instagram' && account?.auth_type === 'instagram_login';
+}
+
+export function isInstagramUnifiedAccount(account) {
+  return account?.platform === 'instagram' && account?.auth_type === 'instagram_unified';
+}
+
+/** Instagram Direct accounts that use the IG user id as the Graph path owner. */
+export function isInstagramDirectAccount(account) {
+  return isInstagramLoginAccount(account) || isInstagramUnifiedAccount(account);
+}
+
+function graphHostForAccount(account) {
+  return isInstagramLoginAccount(account) ? 'instagram' : 'facebook';
+}
+
+function conversationOwnerId(account) {
+  return isInstagramDirectAccount(account) ? account.external_id : account.page_id;
 }
 
 export class GraphError extends Error {
@@ -231,6 +263,19 @@ export async function connectAccountsFromUserToken(userId, userToken) {
 }
 
 export function buildInstagramOAuthUrl({ redirectUri, state }) {
+  // Newer Meta apps only support Unified Login (Facebook Login for Business + config_id).
+  if (isInstagramUnifiedConfigured()) {
+    const { appId, igConfigId } = getMetaConfig();
+    const url = new URL(`https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth`);
+    url.searchParams.set('client_id', appId);
+    url.searchParams.set('config_id', igConfigId);
+    url.searchParams.set('redirect_uri', redirectUri);
+    url.searchParams.set('response_type', 'code');
+    url.searchParams.set('state', state);
+    // Always show Instagram + Facebook login options.
+    url.searchParams.set('prompt', 'login');
+    return url.toString();
+  }
   const { igAppId } = getMetaConfig();
   const url = new URL('https://www.instagram.com/oauth/authorize');
   url.searchParams.set('client_id', igAppId);
@@ -283,22 +328,81 @@ async function exchangeInstagramLongLived(shortLivedToken) {
   });
 }
 
-async function subscribeInstagramAccount(igUserId, token) {
+async function subscribeInstagramAccount(igUserId, token, { host = 'instagram' } = {}) {
   try {
     await graph(`/${igUserId}/subscribed_apps`, {
       method: 'POST',
-      host: 'instagram',
+      host,
       token,
-      params: { subscribed_fields: 'messages,messaging_postbacks,message_reactions,messaging_seen' }
+      params: { subscribed_fields: IG_MESSAGING_SUBSCRIBED_FIELDS }
     });
     return true;
   } catch (error) {
-    console.warn(`[chats] subscribe Instagram ${igUserId} failed:`, error.message);
+    console.warn(`[chats] subscribe Instagram ${igUserId} (${host}) failed:`, error.message);
     return false;
   }
 }
 
-/** Connects one Instagram professional account via Instagram Business Login. */
+async function exchangeUnifiedInstagramCode({ code, redirectUri }) {
+  const { appId, appSecret } = getMetaConfig();
+  // Business Integration System User Access Token — do not fb_exchange_token this.
+  return graph('/oauth/access_token', {
+    params: {
+      client_id: appId,
+      client_secret: appSecret,
+      redirect_uri: redirectUri,
+      code
+    }
+  });
+}
+
+/** Connects Instagram professional accounts via Instagram API with Unified Login. */
+export async function connectInstagramAccountsFromUnifiedCode(userId, { code, redirectUri }) {
+  const tokenRes = await exchangeUnifiedInstagramCode({ code, redirectUri });
+  const token = tokenRes?.access_token;
+  if (!token) throw new GraphError('Unified Instagram token missing', { status: 502 });
+
+  const me = await graph('/me', { token, params: { fields: 'client_business_id' } }).catch(() => null);
+  const clientBusinessId = me?.client_business_id ? String(me.client_business_id) : null;
+
+  const accounts = [];
+  let next = null;
+  let guard = 0;
+  do {
+    const data = next
+      ? await graph(next)
+      : await graph('/me/assigned_instagram_accounts', {
+          token,
+          params: { fields: 'id,username,name,profile_picture_url', limit: 50 }
+        });
+    for (const ig of data?.data || []) {
+      if (!ig?.id) continue;
+      const igId = String(ig.id);
+      await subscribeInstagramAccount(igId, token, { host: 'facebook' });
+      accounts.push(await upsertAccount(userId, {
+        platform: 'instagram',
+        external_id: igId,
+        page_id: igId,
+        auth_type: 'instagram_unified',
+        fb_user_id: clientBusinessId,
+        name: ig.name || ig.username || null,
+        username: ig.username || null,
+        picture_url: ig.profile_picture_url || null,
+        access_token: token,
+        token_expires_at: null
+      }));
+    }
+    next = data?.paging?.next || null;
+    guard += 1;
+  } while (next && guard < 10);
+
+  if (!accounts.length) {
+    throw new GraphError('No Instagram accounts were shared during login', { status: 400, code: 'no_instagram_accounts' });
+  }
+  return accounts;
+}
+
+/** Connects one Instagram professional account via Instagram Business Login (legacy). */
 export async function connectInstagramAccountFromCode(userId, { code, redirectUri }) {
   const short = await exchangeInstagramCode({ code, redirectUri });
   const longLived = await exchangeInstagramLongLived(short.accessToken);
@@ -316,7 +420,7 @@ export async function connectInstagramAccountFromCode(userId, { code, redirectUr
   const igId = String(me.user_id || me.id || short.userId || '');
   if (!igId) throw new GraphError('Instagram account id missing', { status: 502 });
 
-  await subscribeInstagramAccount(igId, token);
+  await subscribeInstagramAccount(igId, token, { host: 'instagram' });
   const account = await upsertAccount(userId, {
     platform: 'instagram',
     external_id: igId,
@@ -330,6 +434,15 @@ export async function connectInstagramAccountFromCode(userId, { code, redirectUr
     token_expires_at: tokenExpiresAt
   });
   return account;
+}
+
+/** Dispatches to Unified Login or legacy Instagram Login based on server config. */
+export async function connectInstagramFromOAuthCode(userId, { code, redirectUri }) {
+  if (isInstagramUnifiedConfigured()) {
+    return connectInstagramAccountsFromUnifiedCode(userId, { code, redirectUri });
+  }
+  const account = await connectInstagramAccountFromCode(userId, { code, redirectUri });
+  return [account];
 }
 
 /** Refreshes Instagram Login long-lived tokens that expire within `withinDays`. */
@@ -451,7 +564,7 @@ async function findOrCreateConversation(account, participantId, defaults = {}) {
 async function fetchParticipantProfile(account, participantId) {
   const token = accountToken(account);
   if (!token) return null;
-  const host = isInstagramLoginAccount(account) ? 'instagram' : 'facebook';
+  const host = graphHostForAccount(account);
   try {
     if (account.platform === 'instagram') {
       const p = await graph(`/${participantId}`, { token, host, params: { fields: 'name,username,profile_pic' } });
@@ -599,8 +712,8 @@ const IG_ADVANCED_ACCESS_RETRY_MS = 6 * 60 * 60 * 1000;
  * API times out instead (subcode 2534084, or "reduce the amount of data").
  */
 function isInstagramAccessLimit(account, error) {
-  // Instagram Login Standard Access does not hit this Meta Conversations-API limit.
-  if (account.platform !== 'instagram' || isInstagramLoginAccount(account)) return false;
+  // Direct Instagram Login / Unified Login do not hit the Page-linked Conversations-API limit.
+  if (account.platform !== 'instagram' || isInstagramDirectAccount(account)) return false;
   if (error?.subcode === 2534084) return true;
   if (error instanceof GraphError && (error.code === 1 || error.code === -2)) return true;
   return error?.name === 'TimeoutError' || /aborted due to timeout/i.test(error?.message || '');
@@ -617,9 +730,8 @@ export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
   }
   const token = accountToken(account);
   if (!token) throw new GraphError('Token unavailable', { code: 190 });
-  const igLogin = isInstagramLoginAccount(account);
-  const host = igLogin ? 'instagram' : 'facebook';
-  const conversationOwnerId = igLogin ? account.external_id : account.page_id;
+  const host = graphHostForAccount(account);
+  const ownerId = conversationOwnerId(account);
   let next = null;
   let page = 0;
   let enriched = 0;
@@ -627,7 +739,7 @@ export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
     do {
       const data = next
         ? await graph(next, { host })
-        : await graph(`/${conversationOwnerId}/conversations`, {
+        : await graph(`/${ownerId}/conversations`, {
             token,
             host,
             params: {
@@ -703,7 +815,7 @@ export async function syncConversationMessages(account, convo, { limit = 50 } = 
   if (!token) return;
   const data = await graph(`/${convo.external_id}`, {
     token,
-    host: isInstagramLoginAccount(account) ? 'instagram' : 'facebook',
+    host: graphHostForAccount(account),
     params: { fields: `messages.limit(${limit}){${MESSAGE_FIELDS}}` }
   });
   const messages = data?.messages?.data || [];
@@ -726,9 +838,8 @@ export async function syncConversationMessages(account, convo, { limit = 50 } = 
 export async function sendTextMessage(account, convo, text) {
   const token = accountToken(account);
   if (!token) throw new GraphError('Token unavailable', { code: 190 });
-  const igLogin = isInstagramLoginAccount(account);
-  const host = igLogin ? 'instagram' : 'facebook';
-  const ownerId = igLogin ? account.external_id : account.page_id;
+  const host = graphHostForAccount(account);
+  const ownerId = conversationOwnerId(account);
   const payload = {
     recipient: { id: convo.participant_id },
     message: { text },

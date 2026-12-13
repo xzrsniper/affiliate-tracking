@@ -656,7 +656,8 @@
       "meta_not_configured": "Meta integration is not configured on the server yet.",
       "callback_error": "Could not finish connecting. Please try again.",
       "instagram_not_configured": "Instagram Login is not configured on the server.",
-      "missing_params": "Instagram did not return an access code. Check the Instagram App ID in Business login settings (not the Meta App ID) and the OAuth redirect URI."
+      "missing_params": "Instagram did not return an access code. Newer Meta apps need Unified Login (config_id) and a webhook subscription to messages.",
+      "no_instagram_accounts": "No Instagram account was shared during login. Try again and select a business account."
     },
     "igAdvancedAccess": "These Instagram accounts were connected via Facebook and cannot receive Directs without Advanced Access. Disconnect them and reconnect with “Connect Instagram”.",
     "igAdvancedAccessShort": "Needs Instagram Login",
