@@ -1,19 +1,23 @@
 import crypto from 'crypto';
-import { UniqueConstraintError } from 'sequelize';
+import { Op, UniqueConstraintError } from 'sequelize';
 import { ChatAccount, ChatConversation, ChatMessage } from '../models/index.js';
 import { encryptAtRest, decryptAtRest, timingSafeEqualString } from '../utils/crypto.js';
 
 export const GRAPH_VERSION = (process.env.META_GRAPH_VERSION || 'v25.0').trim();
 const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_VERSION}`;
+const IG_GRAPH_BASE = `https://graph.instagram.com/${GRAPH_VERSION}`;
 
 export const OAUTH_SCOPES = [
   'pages_show_list',
   'pages_messaging',
   'pages_manage_metadata',
   'pages_read_engagement',
-  'business_management',
-  'instagram_basic',
-  'instagram_manage_messages'
+  'business_management'
+];
+
+export const IG_OAUTH_SCOPES = [
+  'instagram_business_basic',
+  'instagram_business_manage_messages'
 ];
 
 const MESSAGE_FIELDS = 'id,message,from,to,created_time,attachments{mime_type,name,image_data,video_data,file_url},sticker,shares{link,name}';
@@ -23,13 +27,25 @@ export function getMetaConfig() {
     appId: (process.env.META_APP_ID || '').trim(),
     appSecret: (process.env.META_APP_SECRET || '').trim(),
     loginConfigId: (process.env.META_LOGIN_CONFIG_ID || '').trim(),
-    verifyToken: (process.env.META_WEBHOOK_VERIFY_TOKEN || '').trim()
+    verifyToken: (process.env.META_WEBHOOK_VERIFY_TOKEN || '').trim(),
+    igAppId: (process.env.INSTAGRAM_APP_ID || '').trim(),
+    igAppSecret: (process.env.INSTAGRAM_APP_SECRET || '').trim()
   };
 }
 
 export function isMetaConfigured() {
   const { appId, appSecret } = getMetaConfig();
   return Boolean(appId && appSecret);
+}
+
+/** Instagram API with Instagram Login (own accounts via Standard Access + Instagram Testers). */
+export function isInstagramLoginConfigured() {
+  const { igAppId, igAppSecret } = getMetaConfig();
+  return Boolean(igAppId && igAppSecret);
+}
+
+export function isInstagramLoginAccount(account) {
+  return account?.platform === 'instagram' && account?.auth_type === 'instagram_login';
 }
 
 export class GraphError extends Error {
@@ -49,15 +65,19 @@ function appSecretProof(token) {
   return crypto.createHmac('sha256', appSecret).update(token).digest('hex');
 }
 
-async function graph(pathName, { method = 'GET', token, params = {}, body } = {}) {
-  const url = new URL(pathName.startsWith('http') ? pathName : `${GRAPH_BASE}${pathName}`);
+async function graph(pathName, { method = 'GET', token, params = {}, body, host = 'facebook' } = {}) {
+  const base = host === 'instagram' ? IG_GRAPH_BASE : GRAPH_BASE;
+  const url = new URL(pathName.startsWith('http') ? pathName : `${base}${pathName}`);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
   }
   if (token) {
     url.searchParams.set('access_token', token);
-    const proof = appSecretProof(token);
-    if (proof) url.searchParams.set('appsecret_proof', proof);
+    // appsecret_proof is for Facebook Graph with Page/User tokens, not Instagram Login tokens.
+    if (host !== 'instagram') {
+      const proof = appSecretProof(token);
+      if (proof) url.searchParams.set('appsecret_proof', proof);
+    }
   }
   const res = await fetch(url, {
     method,
@@ -171,8 +191,10 @@ async function upsertAccount(userId, attrs) {
     ...attrs,
     access_token: encryptAtRest(attrs.access_token),
     is_active: true,
-    last_error: null
+    last_error: null,
+    auth_type: attrs.auth_type || (attrs.platform === 'instagram' ? 'instagram_login' : 'facebook_page')
   };
+  if (attrs.token_expires_at === undefined) delete values.token_expires_at;
   if (existing) {
     await existing.update(values);
     return existing;
@@ -193,27 +215,163 @@ export async function connectAccountsFromUserToken(userId, userToken) {
       platform: 'facebook',
       external_id: page.id,
       page_id: page.id,
+      auth_type: 'facebook_page',
       fb_user_id: fbUserId,
       name: page.name || null,
       username: null,
       picture_url: page.picture?.data?.url || null,
-      access_token: page.access_token
+      access_token: page.access_token,
+      token_expires_at: null
     }));
-    const ig = page.instagram_business_account;
-    if (ig?.id) {
-      accounts.push(await upsertAccount(userId, {
-        platform: 'instagram',
-        external_id: ig.id,
-        page_id: page.id,
-        fb_user_id: fbUserId,
-        name: ig.name || ig.username || page.name || null,
-        username: ig.username || null,
-        picture_url: ig.profile_picture_url || null,
-        access_token: page.access_token
-      }));
-    }
+    // Linked Instagram accounts are connected separately via Instagram Business Login
+    // (Standard Access). The Facebook Login + Page path cannot read their DMs without
+    // Advanced Access to instagram_manage_messages.
   }
   return accounts;
+}
+
+export function buildInstagramOAuthUrl({ redirectUri, state }) {
+  const { igAppId } = getMetaConfig();
+  const url = new URL('https://www.instagram.com/oauth/authorize');
+  url.searchParams.set('client_id', igAppId);
+  url.searchParams.set('redirect_uri', redirectUri);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', IG_OAUTH_SCOPES.join(','));
+  url.searchParams.set('state', state);
+  // Prefer Instagram credentials so the business account logs in as itself.
+  url.searchParams.set('enable_fb_login', '0');
+  url.searchParams.set('force_reauth', 'true');
+  return url.toString();
+}
+
+async function exchangeInstagramCode({ code, redirectUri }) {
+  const { igAppId, igAppSecret } = getMetaConfig();
+  const form = new URLSearchParams({
+    client_id: igAppId,
+    client_secret: igAppSecret,
+    grant_type: 'authorization_code',
+    redirect_uri: redirectUri,
+    code
+  });
+  const res = await fetch('https://api.instagram.com/oauth/access_token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString(),
+    signal: AbortSignal.timeout(20000)
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.error_type || data?.error) {
+    const msg = data?.error_message || data?.error?.message || `Instagram token HTTP ${res.status}`;
+    throw new GraphError(msg, { status: res.status, code: data?.code || data?.error?.code, type: data?.error_type || data?.error?.type });
+  }
+  // Meta has returned both a flat object and { data: [ {...} ] }.
+  const row = Array.isArray(data?.data) ? data.data[0] : data;
+  if (!row?.access_token) throw new GraphError('Instagram token missing in response', { status: 502 });
+  return { accessToken: row.access_token, userId: row.user_id ? String(row.user_id) : null, permissions: row.permissions || null };
+}
+
+async function exchangeInstagramLongLived(shortLivedToken) {
+  const { igAppSecret } = getMetaConfig();
+  return graph('/access_token', {
+    host: 'instagram',
+    params: {
+      grant_type: 'ig_exchange_token',
+      client_secret: igAppSecret,
+      access_token: shortLivedToken
+    }
+  });
+}
+
+async function subscribeInstagramAccount(igUserId, token) {
+  try {
+    await graph(`/${igUserId}/subscribed_apps`, {
+      method: 'POST',
+      host: 'instagram',
+      token,
+      params: { subscribed_fields: 'messages,messaging_postbacks,message_reactions,messaging_seen' }
+    });
+    return true;
+  } catch (error) {
+    console.warn(`[chats] subscribe Instagram ${igUserId} failed:`, error.message);
+    return false;
+  }
+}
+
+/** Connects one Instagram professional account via Instagram Business Login. */
+export async function connectInstagramAccountFromCode(userId, { code, redirectUri }) {
+  const short = await exchangeInstagramCode({ code, redirectUri });
+  const longLived = await exchangeInstagramLongLived(short.accessToken);
+  const token = longLived.access_token || short.accessToken;
+  const expiresIn = Number(longLived.expires_in);
+  const tokenExpiresAt = Number.isFinite(expiresIn) && expiresIn > 0
+    ? new Date(Date.now() + expiresIn * 1000)
+    : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000);
+
+  const me = await graph('/me', {
+    host: 'instagram',
+    token,
+    params: { fields: 'user_id,username,name,profile_picture_url' }
+  });
+  const igId = String(me.user_id || me.id || short.userId || '');
+  if (!igId) throw new GraphError('Instagram account id missing', { status: 502 });
+
+  await subscribeInstagramAccount(igId, token);
+  const account = await upsertAccount(userId, {
+    platform: 'instagram',
+    external_id: igId,
+    page_id: igId,
+    auth_type: 'instagram_login',
+    fb_user_id: short.userId || igId,
+    name: me.name || me.username || null,
+    username: me.username || null,
+    picture_url: me.profile_picture_url || null,
+    access_token: token,
+    token_expires_at: tokenExpiresAt
+  });
+  return account;
+}
+
+/** Refreshes Instagram Login long-lived tokens that expire within `withinDays`. */
+export async function refreshExpiringInstagramTokens({ withinDays = 14 } = {}) {
+  const cutoff = new Date(Date.now() + withinDays * 24 * 60 * 60 * 1000);
+  const accounts = await ChatAccount.findAll({
+    where: {
+      platform: 'instagram',
+      auth_type: 'instagram_login',
+      is_active: true,
+      token_expires_at: { [Op.lt]: cutoff }
+    }
+  });
+  let refreshed = 0;
+  for (const account of accounts) {
+    try {
+      const token = accountToken(account);
+      if (!token) continue;
+      // Long-lived tokens must be at least 24h old before Meta allows a refresh.
+      const ageMs = Date.now() - new Date(account.updated_at || account.created_at).getTime();
+      if (ageMs < 24 * 60 * 60 * 1000) continue;
+      const data = await graph('/refresh_access_token', {
+        host: 'instagram',
+        params: { grant_type: 'ig_refresh_token', access_token: token }
+      });
+      if (!data?.access_token) continue;
+      const expiresIn = Number(data.expires_in);
+      await account.update({
+        access_token: encryptAtRest(data.access_token),
+        token_expires_at: Number.isFinite(expiresIn) && expiresIn > 0
+          ? new Date(Date.now() + expiresIn * 1000)
+          : account.token_expires_at,
+        last_error: account.last_error === 'token_expired' ? null : account.last_error
+      });
+      refreshed += 1;
+    } catch (error) {
+      console.warn(`[chats] refresh Instagram token ${account.id} failed:`, error.message);
+      if (isTokenError(error)) {
+        await account.update({ last_error: 'token_expired' }).catch(() => {});
+      }
+    }
+  }
+  return refreshed;
 }
 
 /** Removes an account together with all its stored conversations and messages. */
@@ -292,9 +450,10 @@ async function findOrCreateConversation(account, participantId, defaults = {}) {
 async function fetchParticipantProfile(account, participantId) {
   const token = accountToken(account);
   if (!token) return null;
+  const host = isInstagramLoginAccount(account) ? 'instagram' : 'facebook';
   try {
     if (account.platform === 'instagram') {
-      const p = await graph(`/${participantId}`, { token, params: { fields: 'name,username,profile_pic' } });
+      const p = await graph(`/${participantId}`, { token, host, params: { fields: 'name,username,profile_pic' } });
       return { name: p.name || p.username || null, username: p.username || null, picture: p.profile_pic || null };
     }
     const p = await graph(`/${participantId}`, { token, params: { fields: 'first_name,last_name,profile_pic' } });
@@ -367,11 +526,17 @@ function parseGraphAttachments(msg) {
 
 // ── Webhooks ────────────────────────────────────────────────────────────────
 
-export function verifyWebhookSignature(rawBody, signatureHeader) {
-  const { appSecret } = getMetaConfig();
-  if (!appSecret || !rawBody || !signatureHeader) return false;
-  const expected = `sha256=${crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex')}`;
+function signatureMatches(rawBody, signatureHeader, secret) {
+  if (!secret || !rawBody || !signatureHeader) return false;
+  const expected = `sha256=${crypto.createHmac('sha256', secret).update(rawBody).digest('hex')}`;
   return timingSafeEqualString(expected, String(signatureHeader));
+}
+
+/** Accepts either the Facebook App Secret or the Instagram App Secret. */
+export function verifyWebhookSignature(rawBody, signatureHeader) {
+  const { appSecret, igAppSecret } = getMetaConfig();
+  return signatureMatches(rawBody, signatureHeader, appSecret)
+    || signatureMatches(rawBody, signatureHeader, igAppSecret);
 }
 
 async function handleMessagingEvent(platform, ownerId, event) {
@@ -433,7 +598,8 @@ const IG_ADVANCED_ACCESS_RETRY_MS = 6 * 60 * 60 * 1000;
  * API times out instead (subcode 2534084, or "reduce the amount of data").
  */
 function isInstagramAccessLimit(account, error) {
-  if (account.platform !== 'instagram') return false;
+  // Instagram Login Standard Access does not hit this Meta Conversations-API limit.
+  if (account.platform !== 'instagram' || isInstagramLoginAccount(account)) return false;
   if (error?.subcode === 2534084) return true;
   if (error instanceof GraphError && (error.code === 1 || error.code === -2)) return true;
   return error?.name === 'TimeoutError' || /aborted due to timeout/i.test(error?.message || '');
@@ -450,15 +616,19 @@ export async function syncAccountConversations(account, { maxPages = 2 } = {}) {
   }
   const token = accountToken(account);
   if (!token) throw new GraphError('Token unavailable', { code: 190 });
+  const igLogin = isInstagramLoginAccount(account);
+  const host = igLogin ? 'instagram' : 'facebook';
+  const conversationOwnerId = igLogin ? account.external_id : account.page_id;
   let next = null;
   let page = 0;
   let enriched = 0;
   try {
     do {
       const data = next
-        ? await graph(next)
-        : await graph(`/${account.page_id}/conversations`, {
+        ? await graph(next, { host })
+        : await graph(`/${conversationOwnerId}/conversations`, {
             token,
+            host,
             params: {
               platform: account.platform === 'instagram' ? 'instagram' : 'messenger',
               fields: 'id,updated_time,unread_count,participants,messages.limit(1){id,message,from,created_time,attachments{mime_type,image_data,video_data,file_url}}',
@@ -532,6 +702,7 @@ export async function syncConversationMessages(account, convo, { limit = 50 } = 
   if (!token) return;
   const data = await graph(`/${convo.external_id}`, {
     token,
+    host: isInstagramLoginAccount(account) ? 'instagram' : 'facebook',
     params: { fields: `messages.limit(${limit}){${MESSAGE_FIELDS}}` }
   });
   const messages = data?.messages?.data || [];
@@ -554,6 +725,9 @@ export async function syncConversationMessages(account, convo, { limit = 50 } = 
 export async function sendTextMessage(account, convo, text) {
   const token = accountToken(account);
   if (!token) throw new GraphError('Token unavailable', { code: 190 });
+  const igLogin = isInstagramLoginAccount(account);
+  const host = igLogin ? 'instagram' : 'facebook';
+  const ownerId = igLogin ? account.external_id : account.page_id;
   const payload = {
     recipient: { id: convo.participant_id },
     message: { text },
@@ -561,14 +735,16 @@ export async function sendTextMessage(account, convo, text) {
   };
   let result;
   try {
-    result = await graph(`/${account.page_id}/messages`, { method: 'POST', token, body: payload });
+    result = await graph(`/${ownerId}/messages`, { method: 'POST', token, host, body: payload });
   } catch (error) {
     if (!isMessagingWindowError(error)) throw error;
     // Outside the 24h window only the HUMAN_AGENT tag (7 days) is allowed, and only
     // when the app has that permission; otherwise Meta rejects it again.
-    result = await graph(`/${account.page_id}/messages`, {
+    // Instagram Login has a smaller set of message tags — retry may still fail.
+    result = await graph(`/${ownerId}/messages`, {
       method: 'POST',
       token,
+      host,
       body: { ...payload, messaging_type: 'MESSAGE_TAG', tag: 'HUMAN_AGENT' }
     });
   }
@@ -584,11 +760,13 @@ export function serializeAccount(account) {
   return {
     id: account.id,
     platform: account.platform,
+    auth_type: account.auth_type || 'facebook_page',
     name: account.name,
     username: account.username,
     picture_url: account.picture_url,
     is_active: account.is_active,
     last_synced_at: account.last_synced_at,
+    token_expires_at: account.token_expires_at || null,
     needs_reconnect: account.last_error === 'token_expired',
     last_error: account.last_error && account.last_error !== 'token_expired' ? account.last_error : null
   };

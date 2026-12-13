@@ -109,7 +109,24 @@ function AttachmentView({ attachment, t }) {
   );
 }
 
-function AccountsModal({ accounts, onClose, onToggle, onDisconnect, onConnect, t, formatTime }) {
+function ConnectButtons({ onConnectFacebook, onConnectInstagram, facebookEnabled, instagramEnabled, connecting, t }) {
+  return (
+    <div className="chats-connect-stack">
+      {facebookEnabled && (
+        <button type="button" className="app-btn chats-fb-btn" onClick={onConnectFacebook} disabled={connecting}>
+          <FacebookGlyph /> {t('chats.connectFacebook')}
+        </button>
+      )}
+      {instagramEnabled && (
+        <button type="button" className="app-btn chats-ig-btn" onClick={onConnectInstagram} disabled={connecting}>
+          <InstagramGlyph /> {t('chats.connectInstagram')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function AccountsModal({ accounts, onClose, onToggle, onDisconnect, onConnectFacebook, onConnectInstagram, facebookEnabled, instagramEnabled, connecting, t, formatTime }) {
   return (
     <div className="app-modal" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="app-modal__panel" onClick={(e) => e.stopPropagation()}>
@@ -144,9 +161,16 @@ function AccountsModal({ accounts, onClose, onToggle, onDisconnect, onConnect, t
               </div>
             ))}
           </div>
-          <button type="button" className="app-btn app-btn--primary chats-connect-btn" onClick={onConnect} style={{ marginTop: 18, width: '100%' }}>
-            <FacebookGlyph /> {t('chats.connect')}
-          </button>
+          <div style={{ marginTop: 18 }}>
+            <ConnectButtons
+              onConnectFacebook={onConnectFacebook}
+              onConnectInstagram={onConnectInstagram}
+              facebookEnabled={facebookEnabled}
+              instagramEnabled={instagramEnabled}
+              connecting={connecting}
+              t={t}
+            />
+          </div>
           <p className="chats-note">{t('chats.igNote')}</p>
         </div>
       </div>
@@ -160,6 +184,8 @@ export default function Chats() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [configured, setConfigured] = useState(true);
+  const [facebookEnabled, setFacebookEnabled] = useState(true);
+  const [instagramEnabled, setInstagramEnabled] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
   const [filterIds, setFilterIds] = useState([]);
@@ -187,7 +213,7 @@ export default function Chats() {
   const accountsById = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, a])), [accounts]);
   const activeAccounts = useMemo(() => accounts.filter((a) => a.is_active), [accounts]);
   const igLimited = useMemo(
-    () => activeAccounts.some((a) => a.platform === 'instagram' && a.last_error === IG_ADVANCED_ACCESS_ERROR),
+    () => activeAccounts.some((a) => a.platform === 'instagram' && a.auth_type !== 'instagram_login' && a.last_error === IG_ADVANCED_ACCESS_ERROR),
     [activeAccounts]
   );
 
@@ -195,6 +221,8 @@ export default function Chats() {
     try {
       const res = await api.get('/api/chats/accounts');
       setConfigured(res.data?.configured !== false);
+      setFacebookEnabled(res.data?.facebook !== false);
+      setInstagramEnabled(Boolean(res.data?.instagram));
       setAccounts(res.data?.accounts || []);
     } catch (err) {
       setNotice({ type: 'bad', text: t(`chats.errors.${errorKey(err)}`, { defaultValue: t('chats.errors.generic') }) });
@@ -257,16 +285,19 @@ export default function Chats() {
     }
   }, [loadAccounts, loadConversations, t]);
 
-  const startConnect = useCallback(async () => {
+  const startConnect = useCallback(async (provider = 'facebook') => {
     setConnecting(true);
     try {
-      const res = await api.get('/api/chats/connect');
+      const path = provider === 'instagram' ? '/api/chats/connect/instagram' : '/api/chats/connect';
+      const res = await api.get(path);
       if (res.data?.url) window.location.assign(res.data.url);
     } catch (err) {
       setNotice({ type: 'bad', text: t(`chats.errors.${errorKey(err)}`, { defaultValue: t('chats.errors.generic') }) });
       setConnecting(false);
     }
   }, [t]);
+  const startConnectFacebook = useCallback(() => startConnect('facebook'), [startConnect]);
+  const startConnectInstagram = useCallback(() => startConnect('instagram'), [startConnect]);
 
   useEffect(() => {
     const connected = searchParams.get('connected');
@@ -459,9 +490,14 @@ export default function Chats() {
             <li><CheckCircle2 /> {t('chats.emptyBullet2')}</li>
             <li><CheckCircle2 /> {t('chats.emptyBullet3')}</li>
           </ul>
-          <button type="button" className="app-btn chats-fb-btn" onClick={startConnect} disabled={connecting}>
-            <FacebookGlyph /> {t('chats.connect')}
-          </button>
+          <ConnectButtons
+            onConnectFacebook={startConnectFacebook}
+            onConnectInstagram={startConnectInstagram}
+            facebookEnabled={facebookEnabled}
+            instagramEnabled={instagramEnabled}
+            connecting={connecting}
+            t={t}
+          />
           <p className="chats-note">{t('chats.igNote')}</p>
         </div>
       </Layout>
@@ -644,7 +680,11 @@ export default function Chats() {
           onClose={() => setShowAccounts(false)}
           onToggle={handleToggleAccount}
           onDisconnect={handleDisconnect}
-          onConnect={startConnect}
+          onConnectFacebook={startConnectFacebook}
+          onConnectInstagram={startConnectInstagram}
+          facebookEnabled={facebookEnabled}
+          instagramEnabled={instagramEnabled}
+          connecting={connecting}
           t={t}
           formatTime={formatTime}
         />

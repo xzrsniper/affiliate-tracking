@@ -30,7 +30,18 @@ const ChatAccount = sequelize.define('ChatAccount', {
   page_id: {
     type: DataTypes.STRING(64),
     allowNull: false,
-    comment: 'Facebook Page that owns the messaging token (same as external_id for facebook)'
+    comment: 'Facebook Page ID (facebook) or Instagram professional account ID (instagram_login)'
+  },
+  auth_type: {
+    type: DataTypes.ENUM('facebook_page', 'instagram_login'),
+    allowNull: false,
+    defaultValue: 'facebook_page',
+    comment: 'facebook_page = Page token via Facebook Login; instagram_login = IG User token via Instagram Business Login'
+  },
+  token_expires_at: {
+    type: DataTypes.DATE,
+    allowNull: true,
+    comment: 'Expiry of Instagram long-lived user token (~60 days); null for Page tokens'
   },
   name: {
     type: DataTypes.STRING(255),

@@ -218,3 +218,15 @@
   .chats-msg { max-width: 85%; }
   .chats-composer textarea { font-size: 16px; }
 }
+
+.chats-connect-stack { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; margin: 0 auto; }
+.chats-ig-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; height: 48px; border-radius: 12px; border: none; cursor: pointer;
+  font-weight: 700; color: #fff;
+  background: linear-gradient(45deg, #f58529, #dd2a7b 50%, #8134af);
+}
+.chats-ig-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.chats-ig-btn svg { width: 18px; height: 18px; }
+.chats-onboard .chats-connect-stack { margin-top: 8px; }
+.app-modal__body .chats-connect-stack { max-width: none; }

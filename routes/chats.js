@@ -7,11 +7,14 @@ import { getJwtSecret } from '../utils/secrets.js';
 import { timingSafeEqualString } from '../utils/crypto.js';
 import {
   GraphError,
+  buildInstagramOAuthUrl,
   buildOAuthUrl,
   connectAccountsFromUserToken,
+  connectInstagramAccountFromCode,
   deletionConfirmationCode,
   exchangeCodeForUserToken,
   getMetaConfig,
+  isInstagramLoginConfigured,
   isMessagingWindowError,
   isMetaConfigured,
   isTokenError,
@@ -30,6 +33,7 @@ import {
 const router = express.Router();
 
 const OAUTH_STATE_PURPOSE = 'meta_chats_oauth';
+const IG_OAUTH_STATE_PURPOSE = 'instagram_chats_oauth';
 const MESSAGE_RESYNC_MS = 20 * 1000;
 const INSTAGRAM_MAX_BYTES = 1000;
 const MESSENGER_MAX_CHARS = 2000;
@@ -37,6 +41,11 @@ const MESSENGER_MAX_CHARS = 2000;
 function getRedirectUri(req) {
   if (process.env.META_OAUTH_REDIRECT_URI) return process.env.META_OAUTH_REDIRECT_URI;
   return `${req.protocol}://${req.get('host')}/api/chats/oauth/callback`;
+}
+
+function getInstagramRedirectUri(req) {
+  if (process.env.INSTAGRAM_OAUTH_REDIRECT_URI) return process.env.INSTAGRAM_OAUTH_REDIRECT_URI;
+  return `${req.protocol}://${req.get('host')}/api/chats/oauth/instagram/callback`;
 }
 
 function getFrontendUrl(req) {
@@ -111,13 +120,23 @@ router.post('/meta/data-deletion', async (req, res) => {
 // ── OAuth ───────────────────────────────────────────────────────────────────
 
 router.get('/status', authenticate, (req, res) => {
-  res.json({ configured: isMetaConfigured() });
+  res.json({
+    configured: isMetaConfigured() || isInstagramLoginConfigured(),
+    facebook: isMetaConfigured(),
+    instagram: isInstagramLoginConfigured()
+  });
 });
 
 router.get('/connect', authenticate, (req, res) => {
   if (!isMetaConfigured()) return res.status(503).json({ error: 'meta_not_configured' });
   const state = jwt.sign({ userId: req.user.id, purpose: OAUTH_STATE_PURPOSE }, getJwtSecret(), { expiresIn: '15m' });
   res.json({ url: buildOAuthUrl({ redirectUri: getRedirectUri(req), state }) });
+});
+
+router.get('/connect/instagram', authenticate, (req, res) => {
+  if (!isInstagramLoginConfigured()) return res.status(503).json({ error: 'instagram_not_configured' });
+  const state = jwt.sign({ userId: req.user.id, purpose: IG_OAUTH_STATE_PURPOSE }, getJwtSecret(), { expiresIn: '15m' });
+  res.json({ url: buildInstagramOAuthUrl({ redirectUri: getInstagramRedirectUri(req), state }) });
 });
 
 router.get('/oauth/callback', async (req, res) => {
@@ -151,6 +170,37 @@ router.get('/oauth/callback', async (req, res) => {
   }
 });
 
+router.get('/oauth/instagram/callback', async (req, res) => {
+  const frontendUrl = getFrontendUrl(req);
+  const fail = (reason) => res.redirect(`${frontendUrl}/chats?connected=0&err=${encodeURIComponent(reason)}`);
+  try {
+    const { code, state, error } = req.query;
+    if (error) return fail(String(error));
+    if (!code || !state) return fail('missing_params');
+    if (!isInstagramLoginConfigured()) return fail('instagram_not_configured');
+
+    let decoded;
+    try {
+      decoded = jwt.verify(String(state), getJwtSecret());
+    } catch {
+      return fail('invalid_state');
+    }
+    if (decoded?.purpose !== IG_OAUTH_STATE_PURPOSE || !decoded?.userId) return fail('invalid_state');
+
+    // Instagram appends "#_" to the code in some browsers — strip it.
+    const cleanCode = String(code).replace(/#_+$/, '');
+    const account = await connectInstagramAccountFromCode(decoded.userId, {
+      code: cleanCode,
+      redirectUri: getInstagramRedirectUri(req)
+    });
+    startBackgroundSync([account]);
+    return res.redirect(`${frontendUrl}/chats?connected=1`);
+  } catch (error) {
+    console.error('[chats] Instagram OAuth callback error:', error.message);
+    return fail('callback_error');
+  }
+});
+
 // ── Accounts ────────────────────────────────────────────────────────────────
 
 router.get('/accounts', authenticate, async (req, res) => {
@@ -168,7 +218,9 @@ router.get('/accounts', authenticate, async (req, res) => {
     unreadByAccount[row.account_id] = (unreadByAccount[row.account_id] || 0) + Number(row.unread_count || 0);
   }
   res.json({
-    configured: isMetaConfigured(),
+    configured: isMetaConfigured() || isInstagramLoginConfigured(),
+    facebook: isMetaConfigured(),
+    instagram: isInstagramLoginConfigured(),
     accounts: accounts.map((a) => ({ ...serializeAccount(a), unread: unreadByAccount[a.id] || 0 }))
   });
 });
